@@ -1,0 +1,66 @@
+[
+  {
+    "kind": "element",
+    "id": "element.earth",
+    "code": "earth",
+    "name": "地",
+    "description": "地屬性",
+    "version": 1,
+    "enabled": true,
+    "references": [],
+    "externalIds": [
+      {
+        "version": "sample-v1",
+        "id": "1"
+      }
+    ]
+  },
+  {
+    "kind": "element",
+    "id": "element.water",
+    "code": "water",
+    "name": "水",
+    "description": "水屬性",
+    "version": 1,
+    "enabled": true,
+    "references": [],
+    "externalIds": [
+      {
+        "version": "sample-v1",
+        "id": "2"
+      }
+    ]
+  },
+  {
+    "kind": "element",
+    "id": "element.fire",
+    "code": "fire",
+    "name": "火",
+    "description": "火屬性",
+    "version": 1,
+    "enabled": true,
+    "references": [],
+    "externalIds": [
+      {
+        "version": "sample-v1",
+        "id": "3"
+      }
+    ]
+  },
+  {
+    "kind": "element",
+    "id": "element.wind",
+    "code": "wind",
+    "name": "風",
+    "description": "風屬性",
+    "version": 1,
+    "enabled": true,
+    "references": [],
+    "externalIds": [
+      {
+        "version": "sample-v1",
+        "id": "4"
+      }
+    ]
+  }
+]

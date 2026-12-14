@@ -27,11 +27,20 @@ dotnet run --project src/WloEngine.Admin --urls http://127.0.0.1:5080
 | --- | --- |
 | Core | 共用型別，包含資料定義識別碼 DefinitionId |
 | Domain | 預留遊戲規則與各模組的領域模型 |
-| Application | 預留使用案例與外部服務介面 |
+| Application | 資料匯入、驗證、查詢與儲存介面 |
 | Infrastructure | EF Core 資料存取與 SQLite |
 | Admin | Blazor 伺服器端靜態轉譯及相依性註冊 |
 | Tests | xUnit 單元測試與 SQLite 記憶體整合測試 |
 
-資料驅動設計將以識別碼連結各項定義，載入時驗證資料，再交給領域規則使用。詳見 [開發路線圖](ROADMAP.md)。
+## 元素資料與匯入
 
-後台預設使用相對路徑 `wlo.db`，可透過環境變數 `ConnectionStrings__Game` 覆寫。尚未建立資料表或移轉，啟動首頁無須資料庫檔案。
+啟動時自動套用 EF Core 移轉。預設資料庫為後台工作目錄下的 `wlo.db`，可用 `ConnectionStrings__Game` 指定固定絕對路徑。首次沒有元素時載入 [四種初始元素](src/WloEngine.Admin/elements.json)。後續啟動不覆寫既有元素。
+
+在首頁新增元素後可直接搜尋、編輯及切換啟用狀態，無須重新編譯。編輯時 ID 固定，版本自動加一。停用會保留資料與引用。
+
+1. 點選「匯出全部 JSON」，備份所有元素（含停用項目）。
+2. 編輯 UTF-8 JSON 陣列。每筆必填 kind（後台限定 element）、全域唯一 id、code、name、description、正整數 version 和布林值 enabled。ID 區分大小寫。
+3. 選填 references 為 ID 陣列，可引用同批或既有定義。externalIds 為外部版本 version 和外部識別碼 id 的字串配對陣列，每組配對在同類型內唯一。sample-v1 僅為範例。
+4. 選擇檔案後匯入。相同 ID 的整筆資料會被取代，包含版本（允許降版），省略的選填陣列會清空。未列出的 ID 保持原樣。格式、引用、對照或寫入失敗時整批回滾。
+
+後台目前僅適用可信任的本機開發環境。資料集會完整載入記憶體進行驗證與查詢，擴展至大型資料集前應先量測並規劃索引。

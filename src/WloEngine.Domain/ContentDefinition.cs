@@ -1,0 +1,30 @@
+namespace WloEngine.Domain;
+
+public sealed record ExternalId(string Version, string Id);
+
+public sealed record ContentDefinition
+{
+    public required string Kind { get; init; }
+    public required string Id { get; init; }
+    public required string Code { get; init; }
+    public required string Name { get; init; }
+    public required string Description { get; init; }
+    public required int Version { get; init; }
+    public required bool Enabled { get; init; }
+    public string[] References { get; init; } = [];
+    public ExternalId[] ExternalIds { get; init; } = [];
+
+    public void Validate()
+    {
+        if (!Valid(Id) || !Valid(Kind) || !Valid(Code) || !Valid(Name)
+            || string.IsNullOrWhiteSpace(Description) || Version < 1)
+            throw new InvalidDataException($"定義 {Id} 的必要欄位無效，版本須為正整數。");
+
+        if (References is null || References.Any(id => !Valid(id))
+            || ExternalIds is null || ExternalIds.Any(x => x is null || !Valid(x.Version) || !Valid(x.Id)))
+            throw new InvalidDataException($"定義 {Id} 的引用或外部對照格式錯誤。");
+    }
+
+    private static bool Valid(string value) =>
+        !string.IsNullOrWhiteSpace(value) && value == value.Trim() && !value.Any(char.IsControl);
+}

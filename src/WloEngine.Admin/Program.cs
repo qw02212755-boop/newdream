@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Mvc;
+using WloEngine.Domain;
+using WloEngine.Application;
 using Microsoft.EntityFrameworkCore;
 using WloEngine.Admin;
 using WloEngine.Infrastructure;
@@ -7,7 +10,52 @@ builder.Services.AddRazorComponents();
 builder.Services.AddDbContextFactory<GameDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Game") ?? "Data Source=wlo.db"));
 
+builder.Services.AddScoped<IContentStore, SqliteContentStore>();
+builder.Services.AddScoped<ContentCatalog>();
+
 var app = builder.Build();
 app.UseAntiforgery();
 app.MapRazorComponents<App>();
+app.MapGet("/elements.json", async (ContentCatalog catalog) =>
+    Results.File(System.Text.Encoding.UTF8.GetBytes(await catalog.ExportAsync(ContentCatalog.Element)),
+        "application/json", "elements.json"));
+
+app.MapPost("/save", ([FromForm] ElementForm form, ContentCatalog catalog) =>
+    SubmitAsync(() => catalog.SaveElementAsync(new ContentDefinition
+    {
+        Id = form.Id.Trim(), Kind = ContentCatalog.Element, Code = form.Code.Trim(),
+        Name = form.Name.Trim(), Description = form.Description.Trim(),
+        Enabled = form.Enabled, Version = 1
+    }, form.Version == 0 ? null : form.Version)));
+
+app.MapPost("/import", (IFormFile file, ContentCatalog catalog) => SubmitAsync(async () =>
+{
+    using var reader = new StreamReader(file.OpenReadStream());
+    await catalog.ImportAsync(await reader.ReadToEndAsync(), ContentCatalog.Element);
+}));
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+    await db.Database.MigrateAsync();
+    var catalog = scope.ServiceProvider.GetRequiredService<ContentCatalog>();
+    await catalog.ImportAsync(await File.ReadAllTextAsync(Path.Combine(app.Environment.ContentRootPath,
+        "elements.json")), ContentCatalog.Element, seedOnly: true);
+}
+
 app.Run();
+
+static async Task<IResult> SubmitAsync(Func<Task> submit)
+{
+    try
+    {
+        await submit();
+        return Results.Redirect("/?message=ok");
+    }
+    catch (InvalidDataException e)
+    {
+        return Results.Redirect("/?message=" + Uri.EscapeDataString(e.Message[..Math.Min(e.Message.Length, 180)]));
+    }
+}
+
+record ElementForm(string Id, string Code, string Name, string Description, bool Enabled, int Version);

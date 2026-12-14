@@ -1,16 +1,98 @@
 @page "/"
+@using Microsoft.AspNetCore.Components.Forms
+@using WloEngine.Application
+@using WloEngine.Domain
+@inject ContentCatalog Catalog
 
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>WloEngine 管理後台</title>
+    <title>元素管理 · WloEngine 管理後台</title>
+    <style>
+        body { background:#f4f6f9; color:#192d42; font:16px/1.6 system-ui; margin:4% auto; max-width:1000px; padding:0 16px }
+        main,aside { background:white; border:1px solid #dae1e8; border-radius:14px; padding:24px; margin:18px 0; overflow:auto }
+        h1,h2 { margin:0 0 16px }
+        form,nav { display:flex; gap:12px; align-items:end; flex-wrap:wrap }
+        input,button,a { font:inherit; padding:7px 12px; border-radius:6px }
+        input { display:block; border:1px solid #bdcbd5; max-width:210px }
+        button { background:#08675e; color:white; border:0; cursor:pointer }
+        a,strong { color:#08675e }
+        table { width:100%; text-align:left; margin-top:20px; border-collapse:collapse }
+        td,th { padding:12px 8px; border-bottom:1px solid #e6ebee; overflow-wrap:anywhere }
+        small { display:block; color:#51687a }
+    </style>
 </head>
 <body>
+    <strong>WloEngine 管理後台</strong>
+    <h1>元素屬性</h1>
+    @if (Message != null)
+    {
+        <p role="status">@(Message == "ok" ? "已儲存變更。" : Message)</p>
+    }
     <main>
-        <h1>WloEngine 管理後台</h1>
-        <p>專案初始化完成，尚未載入遊戲模組。</p>
+        <form method="get">
+            <input name="q" value="@Q" placeholder="搜尋 ID、代碼或名稱" aria-label="搜尋元素" />
+            <button>搜尋</button>
+            <a href="/">全部元素</a>
+            <a href="/elements.json" download>匯出全部 JSON</a>
+        </form>
+        <table>
+            <thead><tr><th>名稱 / ID</th><th>代碼</th><th>描述</th><th>版本</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody>
+            @foreach (var item in Items)
+            {
+                <tr>
+                    <td><b>@item.Name</b><small>@item.Id</small></td>
+                    <td>@item.Code</td><td>@item.Description</td><td>@item.Version</td>
+                    <td>@(item.Enabled ? "啟用" : "停用")</td>
+                    <td><a href="@("/?edit=" + Uri.EscapeDataString(item.Id) + "#editor")">編輯</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Items.Length == 0) { <p>找不到符合的元素。</p> }
     </main>
+    <aside id="editor">
+        <h2>@(Selected == null ? "新增元素" : "編輯元素")</h2>
+        <form method="post" action="/save">
+            <AntiforgeryToken />
+            <input type="hidden" name="Version" value="@(Selected?.Version ?? 0)" />
+            <label>唯一 ID<input required name="Id" readonly="@(Selected != null)" value="@Selected?.Id" /></label>
+            <label>代碼<input required name="Code" value="@Selected?.Code" /></label>
+            <label>名稱<input required name="Name" value="@Selected?.Name" /></label>
+            <label>描述<input required name="Description" value="@Selected?.Description" /></label>
+            <label>狀態<select name="Enabled">
+                <option value="true" selected="@(Selected?.Enabled != false)">啟用</option>
+                <option value="false" selected="@(Selected?.Enabled == false)">停用</option>
+            </select></label>
+            <button>儲存元素</button>
+            @if (Selected != null) { <a href="/">取消</a> }
+        </form>
+    </aside>
+    <aside>
+        <h2>匯入 JSON</h2>
+        <p>相同 ID 將覆寫現有元素，包含版本與外部對照。未列出的資料會保留。建議先匯出備份。</p>
+        <form method="post" action="/import" enctype="multipart/form-data">
+            <AntiforgeryToken />
+            <input type="file" name="file" accept=".json" required aria-label="元素檔案" />
+            <button>匯入元素</button>
+        </form>
+    </aside>
 </body>
 </html>
+
+@code {
+    [SupplyParameterFromQuery] public string? Q { get; set; }
+    [SupplyParameterFromQuery] public string? Edit { get; set; }
+    [SupplyParameterFromQuery] public string? Message { get; set; }
+    private ContentDefinition[] Items = [];
+    private ContentDefinition? Selected;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Items = await Catalog.ElementsAsync(Q);
+        Selected = Items.SingleOrDefault(x => x.Id == Edit);
+    }
+}
