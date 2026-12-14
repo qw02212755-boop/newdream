@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace WloEngine.Domain;
 
 public sealed record ExternalId(string Version, string Id);
 
-public sealed record ContentDefinition
+[JsonDerivedType(typeof(StatDefinition), "stat")]
+public record ContentDefinition
 {
     public required string Kind { get; init; }
     public required string Id { get; init; }
@@ -14,7 +17,7 @@ public sealed record ContentDefinition
     public string[] References { get; init; } = [];
     public ExternalId[] ExternalIds { get; init; } = [];
 
-    public void Validate()
+    public virtual void Validate()
     {
         if (!Valid(Id) || !Valid(Kind) || !Valid(Code) || !Valid(Name)
             || string.IsNullOrWhiteSpace(Description) || Version < 1)
@@ -25,6 +28,6 @@ public sealed record ContentDefinition
             throw new InvalidDataException($"定義 {Id} 的引用或外部對照格式錯誤。");
     }
 
-    private static bool Valid(string value) =>
+    protected static bool Valid(string value) =>
         !string.IsNullOrWhiteSpace(value) && value == value.Trim() && !value.Any(char.IsControl);
 }

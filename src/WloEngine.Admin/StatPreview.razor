@@ -1,0 +1,71 @@
+@using WloEngine.Application
+@using WloEngine.Domain
+@inject ContentCatalog Catalog
+
+<main>
+    @if (selected != null)
+    {
+        <label>選擇能力
+            <select value="@selected.Code" @onchange="e => Select(stats.Single(x => x.Code == (string?)e.Value))">
+                @foreach (var stat in stats) { <option value="@stat.Code">@stat.Code · @stat.Name</option> }
+            </select>
+        </label>
+        <p>僅試算固定加成，不儲存輸入。百分比使用百分點，倍率使用倍數。</p>
+        @if (selected.IsDerived)
+        {
+            <output>尚未設定公式</output>
+        }
+        else
+        {
+            <div class="fields">
+                @for (int i = 0; i < inputs.Length; i++)
+                {
+                    var index = i;
+                    <label>@labels[index]<input @bind="inputs[index]" @bind:event="oninput" /></label>
+                }
+            </div>
+            <p><output>@Calculate(selected)</output></p>
+        }
+    }
+    else { <p>目前沒有啟用的能力。</p> }
+</main>
+
+@code {
+    private StatDefinition[] stats = [];
+    private StatDefinition? selected;
+    private readonly string[] labels = ["基礎值", "裝備加成", "被動加成", "狀態加成", "其他加成"];
+    private string[] inputs = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        stats = (await Catalog.StatsAsync()).Where(x => x.Enabled).ToArray();
+        if (stats.Length > 0) Select(stats[0]);
+    }
+
+    private void Select(StatDefinition stat)
+    {
+        selected = stat;
+        inputs = [stat.DefaultValue?.ToString() ?? "", "0", "0", "0", "0"];
+    }
+
+    private string Calculate(StatDefinition stat)
+    {
+        try
+        {
+            var container = new StatContainer([stat]);
+            for (var i = 0; i < inputs.Length; i++)
+            {
+                if (!decimal.TryParse(inputs[i], System.Globalization.NumberStyles.AllowLeadingSign |
+                    System.Globalization.NumberStyles.AllowDecimalPoint, null, out var value))
+                    return $"{labels[i]}請填寫有效數值。";
+                if (i == 0) container.SetBase(stat.Code, value);
+                else container.AddBonus(stat.Code, labels[i], (BonusLayer)(i - 1), value);
+            }
+            var result = container.Get(stat.Code);
+            var unit = stat.IsPercentage ? "%" : stat.ValueType == "Multiplier" ? " 倍" : "";
+            return $"{stat.Code}　{string.Join(" + ", inputs)} = {result.FinalValue}{unit}";
+        }
+        catch (InvalidDataException e) { return e.Message; }
+        catch (OverflowException) { return "加總超出可表示範圍。"; }
+    }
+}
