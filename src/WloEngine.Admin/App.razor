@@ -1,4 +1,8 @@
 @page "/"
+@page "/stats"
+@page "/stats/preview"
+@inject NavigationManager Navigation
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
 @using Microsoft.AspNetCore.Components.Forms
 @using WloEngine.Application
 @using WloEngine.Domain
@@ -7,9 +11,11 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+    <base href="/" />
+    <link rel="icon" href="data:," />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>元素管理 · WloEngine 管理後台</title>
+    <title>@Title · WloEngine 管理後台</title>
     <style>
         body { background:#f4f6f9; color:#192d42; font:16px/1.6 system-ui; margin:4% auto; max-width:1000px; padding:0 16px }
         main,aside { background:white; border:1px solid #dae1e8; border-radius:14px; padding:24px; margin:18px 0; overflow:auto }
@@ -22,11 +28,31 @@
         table { width:100%; text-align:left; margin-top:20px; border-collapse:collapse }
         td,th { padding:12px 8px; border-bottom:1px solid #e6ebee; overflow-wrap:anywhere }
         small { display:block; color:#51687a }
+        select { font:inherit; padding:8px; border:1px solid #bdcbd5; border-radius:6px; background:white }
+        button { white-space:nowrap }
+        button:hover { background:#034840 }
+        .tools,.fields { display:flex; flex-wrap:wrap; align-items:end; gap:12px }
+        .fields label { display:grid; gap:4px; font-size:14px }
+        .fields input[type=checkbox] { height:20px }
+        .compact { font-size:14px; padding:4px 8px; margin:2px }
+        .error { color:#a22 }
+        output { font-size:24px; font-weight:bold; color:#08675e }
     </style>
 </head>
 <body>
     <strong>WloEngine 管理後台</strong>
-    <h1>元素屬性</h1>
+    <nav><a href="/">元素屬性</a><a href="/stats">能力值管理</a><a href="/stats/preview">能力值試算</a></nav>
+    <h1>@Title</h1>
+    @if (Path == "stats")
+    {
+        <StatManager @rendermode="InteractiveServer" />
+    }
+    else if (Path == "stats/preview")
+    {
+        <StatPreview @rendermode="InteractiveServer" />
+    }
+    else
+    {
     @if (Message != null)
     {
         <p role="status">@(Message == "ok" ? "已儲存變更。" : Message)</p>
@@ -80,10 +106,17 @@
             <button>匯入元素</button>
         </form>
     </aside>
+    }
+    @if (Path != "")
+    {
+        <script src="/_framework/blazor.web.js"></script>
+    }
 </body>
 </html>
 
 @code {
+    private string Path => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
+    private string Title => Path switch { "stats" => "能力值管理", "stats/preview" => "能力值試算", _ => "元素屬性" };
     [SupplyParameterFromQuery] public string? Q { get; set; }
     [SupplyParameterFromQuery] public string? Edit { get; set; }
     [SupplyParameterFromQuery] public string? Message { get; set; }
@@ -92,6 +125,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Path != "") return;
         Items = await Catalog.ElementsAsync(Q);
         Selected = Items.SingleOrDefault(x => x.Id == Edit);
     }

@@ -11,7 +11,7 @@ public interface IContentStore
     Task UpdateAsync(Func<ContentDefinition[], ContentDefinition[]> change);
 }
 
-public sealed class ContentCatalog(IContentStore store)
+public sealed partial class ContentCatalog(IContentStore store)
 {
     public const string Element = "element";
     private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
@@ -55,6 +55,8 @@ public sealed class ContentCatalog(IContentStore store)
         if (batch is not { Length: > 0 } || batch.Any(x => x is null || kind != null && x.Kind != kind))
             throw new InvalidDataException("請提供非空且類型正確的資料陣列。");
 
+        if (batch.Any(x => x is StatDefinition))
+            throw new InvalidDataException("請使用能力匯入功能以檢查版本。");
         return store.UpdateAsync(current =>
             seedOnly && current.Any(x => x.Kind == kind) ? [] : Validate(current, batch));
     }
@@ -82,12 +84,18 @@ public sealed class ContentCatalog(IContentStore store)
         foreach (var item in batch)
         {
             item.Validate();
+            if ((item.Kind == "stat") != (item is StatDefinition))
+                throw new InvalidDataException("能力資料必須使用完整能力定義。");
             if (!ids.Add(item.Id))
                 throw new InvalidDataException($"重複 ID「{item.Id}」。");
             if (all.TryGetValue(item.Id, out var old) && old.Kind != item.Kind)
                 throw new InvalidDataException($"不可變更 {item.Id} 的類型。");
             all[item.Id] = item;
         }
+
+        var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var stat in all.Values.OfType<StatDefinition>())
+            if (!codes.Add(stat.Code)) throw new InvalidDataException($"能力代碼重複「{stat.Code}」。");
 
         var keys = new HashSet<(string, ExternalId)>();
         foreach (var item in all.Values)

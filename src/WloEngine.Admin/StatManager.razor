@@ -1,0 +1,165 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using WloEngine.Application
+@using WloEngine.Domain
+@inject ContentCatalog Catalog
+
+<main>
+    <div class="tools">
+        <input placeholder="搜尋名稱、代碼或 ID" aria-label="搜尋能力" @bind="query" @bind:event="oninput" />
+        <select aria-label="分類篩選" @bind="category">
+            <option value="">全部分類</option>
+            @foreach (var key in Categories) { <option value="@key">@Label(key)</option> }
+        </select>
+        <select aria-label="狀態篩選" @bind="state">
+            <option value="">全部狀態</option><option>啟用</option><option>停用</option>
+        </select>
+        <select aria-label="排序" @bind="sort">
+            <option>顯示順序</option><option>代碼</option><option>名稱</option>
+        </select>
+        <button @onclick="() => Open(null)">新增能力</button>
+    </div>
+    @if (editing)
+    {
+        <aside>
+            <h2>@(original == null ? "新增能力" : $"編輯 {original.Code} · v{original.Version}")</h2>
+            <form class="fields" @onsubmit="Save" @onsubmit:preventDefault>
+                <label>唯一 ID<input required readonly="@(original != null)" @bind="id" /></label>
+                <label>代碼<input required @bind="code" /></label>
+                <label>名稱<input required @bind="name" /></label>
+                <label>描述<input required @bind="description" /></label>
+                <label>分類<input required list="categories" @bind="group" /></label>
+                <datalist id="categories">
+                    @foreach (var key in Categories) { <option value="@key">@Label(key)</option> }
+                </datalist>
+                <label>數值格式<select @bind="format">
+                    <option value="Integer">整數</option><option value="Decimal">小數</option>
+                    <option value="Percentage">百分比（10 表示 10%）</option><option value="Multiplier">倍率（1.5 表示 1.5 倍）</option>
+                </select></label>
+                <label>下限<input required @bind="min" /></label>
+                <label>上限（留空不限）<input @bind="max" /></label>
+                <label>預設值（衍生留空）<input @bind="initial" /></label>
+                <label>顯示順序<input required @bind="order" /></label>
+                <label>公式 ID<input @bind="formula" /></label>
+                <label>來源<input required @bind="source" /></label>
+                <label>可配點<input type="checkbox" @bind="allocate" /></label>
+                <label>啟用<input type="checkbox" @bind="enabled" /></label>
+                <button>儲存能力</button>
+                <button type="button" @onclick="() => editing = false">取消</button>
+            </form>
+            <small>Base 基礎、Derived 衍生、Extension 擴充，亦可輸入新分類代碼。擴充來源須為 Custom。</small>
+        </aside>
+    }
+    <p role="status" class="@(failed ? "error" : "")">@message</p>
+    <div class="tools">
+        <a href="/stats.json" download>匯出全部 JSON</a>
+        <label>匯入 JSON（選檔即匯入）<InputFile OnChange="Import" accept=".json" /></label>
+    </div>
+    <table>
+        <thead><tr><th>順序</th><th>能力 / 代碼</th><th>分類</th><th>範圍 / 預設</th><th>來源 / 版本</th><th>操作</th></tr></thead>
+        <tbody>
+        @foreach (var x in Filtered)
+        {
+            <tr @key="x.Id">
+                <td>@x.DisplayOrder</td><td>@x.Name<small>@x.Code</small></td><td>@Label(x.Category)</td>
+                <td>@x.MinValue ～ @(x.MaxValue?.ToString() ?? "不限")
+                    <small>@(x.DefaultValue?.ToString() ?? "尚未設定公式")</small></td>
+                <td>@x.SourceType<small>v@x.Version · @(x.Enabled ? "啟用" : "停用")</small></td>
+                <td>
+                    <button class="compact" @onclick="() => Open(x)">編輯</button>
+                    <button class="compact" @onclick="() => Open(x, true)">複製</button>
+                    <button class="compact" @onclick="() => Apply(() => Catalog.SaveStatAsync(x with { Enabled = !x.Enabled }, false))">@(x.Enabled ? "停用" : "啟用")</button>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    @if (!Filtered.Any()) { <p>找不到符合的能力。</p> }
+</main>
+
+@code {
+    private StatDefinition[] rows = [];
+    private StatDefinition? original;
+    private bool editing, failed, allocate, enabled;
+    private string query = "", category = "", state = "", sort = "", message = "";
+    private string id = "", code = "", name = "", description = "", group = "", format = "";
+    private string min = "", max = "", initial = "", order = "", formula = "", source = "";
+
+    private IEnumerable<string> Categories => rows.Select(x => x.Category).Distinct();
+    private static string Label(string key) => key switch
+    {
+        "Base" => "基礎能力", "Derived" => "衍生能力", "Extension" => "擴充能力", _ => key
+    };
+
+    private IEnumerable<StatDefinition> Filtered
+    {
+        get
+        {
+            var match = rows.Where(x => (category == "" || x.Category == category)
+                && (state == "" || x.Enabled == (state == "啟用"))
+                && $"{x.Name} {x.Code} {x.Id}".Contains(query.Trim(), StringComparison.OrdinalIgnoreCase));
+            return sort switch { "代碼" => match.OrderBy(x => x.Code), "名稱" => match.OrderBy(x => x.Name), _ => match };
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => rows = await Catalog.StatsAsync();
+
+    private void Open(StatDefinition? item, bool copy = false)
+    {
+        editing = true;
+        message = "";
+        original = copy ? null : item;
+        id = original?.Id ?? "";
+        code = original?.Code ?? "";
+        name = item?.Name ?? "";
+        description = item?.Description ?? "";
+        group = item?.Category ?? "Extension";
+        format = item?.ValueType ?? "Integer";
+        min = item?.MinValue.ToString() ?? "0";
+        max = item?.MaxValue?.ToString() ?? "";
+        initial = item == null ? "0" : item.DefaultValue?.ToString() ?? "";
+        order = item?.DisplayOrder.ToString() ?? "0";
+        formula = item?.FormulaId ?? "";
+        source = original?.SourceType ?? "Custom";
+        enabled = item?.Enabled ?? true;
+        allocate = item?.IsAllocatable ?? false;
+    }
+
+    private static decimal Number(string text) =>
+        decimal.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign |
+            System.Globalization.NumberStyles.AllowDecimalPoint, null, out var n)
+            ? n : throw new InvalidDataException("請輸入有效數值。");
+
+    private Task Save() => Apply(() => Catalog.SaveStatAsync(new StatDefinition
+    {
+        Id = id.Trim(), Code = code.Trim(), Name = name.Trim(), Description = description.Trim(),
+        Kind = "stat", Category = group.Trim(), ValueType = format, MinValue = Number(min),
+        MaxValue = max == "" ? null : Number(max), DefaultValue = initial == "" ? null : Number(initial),
+        DisplayOrder = int.TryParse(order, out var n) ? n : throw new InvalidDataException("顯示順序須為整數。"),
+        SourceType = source.Trim(), Enabled = enabled, IsAllocatable = allocate,
+        IsPercentage = format == "Percentage", Version = original?.Version ?? 1,
+        FormulaId = string.IsNullOrWhiteSpace(formula) ? null : formula.Trim(),
+        ExternalIds = original?.ExternalIds ?? [], References = original?.References ?? []
+    }, original == null));
+
+    private Task Import(InputFileChangeEventArgs args) => Apply(async () =>
+    {
+        using var reader = new StreamReader(args.File.OpenReadStream(4 * 1024 * 1024));
+        await Catalog.ImportStatsAsync(await reader.ReadToEndAsync());
+    });
+
+    private async Task Apply(Func<Task> action)
+    {
+        failed = true;
+        try
+        {
+            await action();
+            rows = await Catalog.StatsAsync();
+            editing = failed = false;
+            message = "已儲存變更。";
+        }
+        catch (InvalidDataException e) { message = e.Message; }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException) { message = "資料庫寫入失敗，變更已回滾。"; }
+        catch (System.Data.Common.DbException) { message = "資料庫目前無法存取，請重新整理後再試。"; }
+        catch (IOException) { message = "讀取失敗，請確認檔案不超過 4 MiB。"; }
+    }
+}
