@@ -1,0 +1,7 @@
+{
+  "source": "Custom",
+  "pointsPerLevel": {
+    "hero": 5,
+    "pet": 1
+  }
+}
