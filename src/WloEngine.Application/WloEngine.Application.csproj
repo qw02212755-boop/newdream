@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\WloEngine.Domain\WloEngine.Domain.csproj" />
+  </ItemGroup>
+</Project>
