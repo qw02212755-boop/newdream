@@ -1,0 +1,33 @@
+# .NET 編譯及測試輸出
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+TestResults/
+*.trx
+*.nupkg
+*.log
+.vs/
+.idea/
+*.user
+*.suo
+# 本機設定及憑證
+.env*
+secrets.json
+appsettings.*.json
+*.pem
+*.key
+*.pfx
+*.p12
+# 資料庫、玩家存檔與遊戲素材
+*.db
+*.db-*
+*.sqlite*
+*.db3*
+*.sav
+*.save
+[Ss]aves/
+[Pp]layer[Dd]ata/
+[Aa]ssets/
+*.psd
+*.blend

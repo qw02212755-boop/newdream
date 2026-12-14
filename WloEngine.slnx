@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WloEngine.Admin/WloEngine.Admin.csproj" />
+    <Project Path="src/WloEngine.Application/WloEngine.Application.csproj" />
+    <Project Path="src/WloEngine.Core/WloEngine.Core.csproj" />
+    <Project Path="src/WloEngine.Domain/WloEngine.Domain.csproj" />
+    <Project Path="src/WloEngine.Infrastructure/WloEngine.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WloEngine.Tests/WloEngine.Tests.csproj" />
+  </Folder>
+</Solution>
