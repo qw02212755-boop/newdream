@@ -7,6 +7,8 @@ using WloEngine.Protocol;
 using WloEngine.Server;
 
 var builder = WebApplication.CreateBuilder(args);
+// HTTP 查詢可能含舊測試 Hub 的工作階段參數，不記錄完整要求網址。
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 // 遊戲伺服器與管理後台分離：此主機承載權威遊戲工作階段，Admin 只做內容維護。
 builder.Services.AddGameplayPersistence(
@@ -21,6 +23,9 @@ builder.Services.AddSignalR(options =>
     options.EnableDetailedErrors = builder.Environment.IsDevelopment();
 });
 
+if (builder.Configuration.GetValue<bool>("SyntheticLogin:Enabled"))
+    builder.Services.AddHostedService<SyntheticListener>();
+
 var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -30,7 +35,7 @@ app.MapGet("/", () => Results.Ok(new
     Name = "WloEngine.Server",
     ProtocolVersion = ProtocolInfo.Version,
     HubPath = ProtocolInfo.HubPath,
-    Status = "權威伺服器：帳號、角色、背包與戰鬥持久化已接上"
+    Status = "SignalR 自訂測試服務，原版 PC 協定未確認"
 }));
 app.MapGet("/health", () => Results.Ok(new { Status = "ok", Time = DateTimeOffset.UtcNow }));
 
