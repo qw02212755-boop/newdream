@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Godot 客戶端不加入 WloEngine.slnx，避免一般 dotnet build 需要 Godot 模板。 -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.0" />
+    <ProjectReference Include="..\..\src\WloEngine.Protocol\WloEngine.Protocol.csproj" />
+  </ItemGroup>
+</Project>
