@@ -90,15 +90,26 @@ public sealed partial class ContentCatalog
             .Spawn(seed);
     }
 
-    public async Task<StatContainer> CharacterStatsAsync(CharacterInstance instance, decimal? element, decimal? classNumber)
+    public async Task<StatContainer> CharacterStatsAsync(CharacterInstance instance, decimal? element, decimal? classNumber, ILevelPolicy? levels = null)
     {
+        levels ??= new DisplayLevelPolicy();
         var context = new Dictionary<string, decimal>
         {
-            ["LV"] = instance.Level, ["REBIRTH_COUNT"] = instance.Plan.Rebirth
+            ["LV"] = levels.Resolve(instance, "stat"), ["REBIRTH_COUNT"] = instance.Plan.Rebirth
         };
         if (element.HasValue) context["ELEMENT"] = element.Value;
         if (classNumber.HasValue) context["CLASS"] = classNumber.Value;
-        var container = await CreateContainerAsync(context);
+        var snapshot = await store.ReadAsync();
+        var stats = snapshot.OfType<StatDefinition>().ToArray();
+        var engine = new FormulaEngine(stats, snapshot.OfType<FormulaDefinition>(), context)
+        {
+            LevelProvider = () => levels.Resolve(instance, "stat")
+        };
+        var container = new StatContainer(stats, engine)
+        {
+            CurrentClass = instance.Entry?.Class,
+            BaseProvider = code => instance.Plan.Codes.IndexOf(code) is var i && i >= 0 ? instance.Value(i) : null
+        };
         for (int i = 0; i < instance.Plan.Codes.Length; i++)
             container.SetBase(instance.Plan.Codes[i], instance.Value(i));
         return container;

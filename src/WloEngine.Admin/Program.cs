@@ -15,6 +15,7 @@ builder.Services.AddScoped<IContentStore, SqliteContentStore>();
 builder.Services.AddScoped<ContentCatalog>();
 builder.Services.AddSingleton(new ResearchStore(builder.Configuration["ResearchDirectory"] ?? builder.Environment.ContentRootPath));
 builder.Services.AddScoped<ICharacterStore, CharacterStore>();
+builder.Services.AddScoped<IPlayerClasses, CharacterStore>();
 builder.Services.AddSingleton(System.Text.Json.JsonSerializer.Deserialize<GrowthDefaults>(
     File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "growth.json")), System.Text.Json.JsonSerializerOptions.Web)!);
 builder.Services.AddSingleton(System.Text.Json.JsonSerializer.Deserialize<PcResearch>(

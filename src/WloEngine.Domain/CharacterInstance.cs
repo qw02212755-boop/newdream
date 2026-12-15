@@ -46,7 +46,23 @@ public record LevelGain(int Level, long Cost, int Award, ImmutableArray<int> Add
 public class CharacterInstance
 {
     [JsonInclude] public Guid Id { get; private set; } = Guid.NewGuid();
-    public GrowthPlan Plan { get; }
+    public GrowthPlan Plan { get; private set; }
+    [JsonInclude] public EntryRecord? Entry { get; private set; }
+    [JsonIgnore] public int DisplayLevel => Level;
+    [JsonIgnore] public int? PreTransitionLevel => Entry?.PreviousLevel;
+    [JsonIgnore] public int ClassChangeCount => Entry != null || !string.IsNullOrEmpty(Plan.ClassId) ? 1 : 0;
+    // 研究候選，正式情境仍由 DisplayLevelPolicy 選取。
+    [JsonIgnore] public int EffectiveStatLevel => DisplayLevel + ClassChangeCount * 100;
+    [JsonIgnore] public bool EligibleForSkillQuest => Entry != null;
+
+    internal void Enter(EntryRecord entry)
+    {
+        Entry = entry;
+        Plan = Plan with { ClassId = entry.Class.Id };
+        Level = entry.NewLevel;
+        // 自訂政策保留累積經驗，跨階段不挪用級內餘額。
+        Experience = 0;
+    }
     public int Seed { get; }
     [JsonInclude] public int Level { get; private set; }
     [JsonInclude] public long Experience { get; private set; }

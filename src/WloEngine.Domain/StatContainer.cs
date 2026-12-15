@@ -17,7 +17,8 @@ public enum BonusLayer { Equipment, Passive, Status, Other }
 public record StatValues(decimal? BaseValue, decimal EquipmentBonus, decimal PassiveBonus,
     decimal StatusBonus, decimal OtherBonus)
 {
-    public decimal? FinalValue => BaseValue + EquipmentBonus + PassiveBonus + StatusBonus + OtherBonus;
+    public decimal? ClassBonus { get; init; } = 0;
+    public decimal? FinalValue => BaseValue + ClassBonus + EquipmentBonus + PassiveBonus + StatusBonus + OtherBonus;
 }
 
 public sealed class StatContainer
@@ -25,6 +26,8 @@ public sealed class StatContainer
     private readonly Dictionary<string, StatDefinition> definitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, decimal> bases = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Id, string Source), (BonusLayer Layer, decimal Amount)> bonuses = [];
+    public Func<string, decimal?>? BaseProvider { get; init; }
+    public ClassDefinition? CurrentClass { get; set; }
     private readonly IStatFormula? formulas;
 
     public StatContainer(IEnumerable<StatDefinition> stats, IStatFormula? formulas = null)
@@ -77,12 +80,20 @@ public sealed class StatContainer
     public StatValues Get(string code)
     {
         var stat = Find(code);
-        decimal? ReadBase(string key) => bases.TryGetValue(key, out var value) ? value : null;
+        decimal? ReadBase(string key) => BaseProvider?.Invoke(key) ?? (bases.TryGetValue(key, out var value) ? value : null);
         var value = stat.IsDerived && (stat.FormulaId ?? formulas?.Binding(stat.Id)) is string id
             ? formulas?.Evaluate(id, ReadBase, key => bonuses.Where(x => x.Key.Id == key).Sum(x => x.Value.Amount)) : ReadBase(code);
         decimal Sum(BonusLayer layer) => bonuses
             .Where(x => x.Key.Id == stat.Id && x.Value.Layer == layer).Sum(x => x.Value.Amount);
+        decimal? classBonus = 0;
+        if (CurrentClass is { } job && job.BonusStatCode == stat.Code)
+        {
+            // 再算裸裝值，避免 FINAL.STR 等間接引用把裝備納入倍率。
+            var intrinsic = stat.IsDerived && (stat.FormulaId ?? formulas?.Binding(stat.Id)) is string binding
+                ? formulas?.Evaluate(binding, ReadBase, _ => 0) : ReadBase(code);
+            classBonus = job.Bonus(code: stat.Code, intrinsic);
+        }
         return new(value, Sum(BonusLayer.Equipment), Sum(BonusLayer.Passive),
-            Sum(BonusLayer.Status), Sum(BonusLayer.Other));
+            Sum(BonusLayer.Status), Sum(BonusLayer.Other)) { ClassBonus = classBonus };
     }
 }
