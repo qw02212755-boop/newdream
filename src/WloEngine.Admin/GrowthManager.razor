@@ -1,0 +1,109 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using WloEngine.Application
+@using WloEngine.Domain
+@inject ContentCatalog Catalog
+@inject GrowthDefaults Defaults
+
+<main>
+    <div class="tools">
+        <input aria-label="搜尋" placeholder="搜尋名稱、代碼、ID" @bind="search" @bind:event="oninput" />
+        <select aria-label="篩選" @bind="filter">
+            <option value="">全部分類</option>
+            @foreach (var label in Items.Select(Group).Distinct()) { <option value="@label">@Translate(label)</option> }
+        </select>
+        <button @onclick="() => Edit(null)">新增</button>
+        <a href="@($"/growth-data/{Kind}.json")" download>匯出全部 JSON</a>
+        <label>選檔匯入 JSON<InputFile OnChange="Import" accept=".json" /></label>
+    </div>
+    <p>所有資料皆為自訂設定。預設主角每級 @Defaults.PointsPerLevel["hero"] 點，寵物每級 @Defaults.PointsPerLevel["pet"] 點。</p>
+    @if (editing)
+    {
+        <aside>
+            <h2>@(original == null ? "新增資料" : $"編輯 {original.Name} · v{original.Version}")</h2>
+            <div class="fields">
+                <label>唯一 ID<input readonly="@(original != null)" @bind="id" /></label>
+                <label>代碼<input @bind="code" /></label>
+                <label>名稱<input @bind="name" /></label>
+                <label>說明<input @bind="description" /></label>
+                <label>啟用<input type="checkbox" @bind="enabled" /></label>
+                @if (Kind is "character" or "pet")
+                {
+                    <label>分類（可自訂）<input list="groups" @bind="category" /></label>
+                    <datalist id="groups">
+                        @foreach (var group in Items.Select(Group).Distinct()) { <option value="@group">@Translate(group)</option> }
+                    </datalist>
+                    <label>元素<select @bind="element">@foreach (var row in elements) { <option value="@row.Id">@row.Name</option> }</select></label>
+                    <label>成長規則<select @bind="profile">@foreach (var row in all.OfType<GrowthProfile>()) { <option value="@row.Id">@row.Name</option> }</select></label>
+                    <label>經驗曲線<select @bind="curve">@foreach (var row in all.OfType<LevelCurve>()) { <option value="@row.Id">@row.Name · 最高 @row.MaxLevel 級</option> }</select></label>
+                    <label>初始等級<input type="number" @bind="start" /></label>
+                    @foreach (var k in keys)
+                    {
+                        <label>初始 @k<input type="number" @bind="initial[k]" /></label>
+                    }
+                    <label>職業 ID<input @bind="classId" /></label>
+                    <label>外觀 ID<input @bind="appearance" /></label>
+                    <label>肖像 ID<input @bind="portrait" /></label>
+                    <label>技能 ID（逗號分隔）<input @bind="skills" /></label>
+                }
+                @if (Kind == "pet")
+                {
+                    <label>初始友好度<input type="number" @bind="friend" /></label>
+                    <label>友好度上限<input type="number" @bind="limit" /></label>
+                    <label>取得方式<input @bind="acquisition" /></label>
+                    <label>可騎乘<input type="checkbox" @bind="ride" /></label>
+                    <label>可交易<input type="checkbox" @bind="trade" /></label>
+                    <label>可裝備<input type="checkbox" @bind="equip" /></label>
+                    <label>可轉職<input type="checkbox" @bind="job" /></label>
+                    <label>可轉生<input type="checkbox" @bind="rebirth" /></label>
+                    <label>可進化<input type="checkbox" @bind="evolve" /></label>
+                    <label>覆寫成長權重<input type="checkbox" @bind="overrideWeights" /></label>
+                }
+                @if (Kind == "growth")
+                {
+                    <label>配點模式<select @bind="mode">@foreach (var key in Modes.Keys) { <option value="@key">@Modes[key]</option> }</select></label>
+                    <label>每級點數（留空沿用預設）<input type="number" @bind="points" /></label>
+                    <label>職業 ID（選填）<input @bind="classId" /></label>
+                    <label>轉生階段（選填）<input type="number" @bind="stage" /></label>
+                }
+                @if (Kind == "growth" || Kind == "pet" && overrideWeights)
+                {
+                    @foreach (var k in keys)
+                    {
+                        <label>權重 @k<input type="number" @bind="weights[k]" /></label>
+                    }
+                }
+                @if (Kind == "curve")
+                {
+                    <label>最大等級<input type="number" @bind="max" /></label>
+                    <label>逐級需求表<input type="checkbox" @bind="table" /></label>
+                    @if (table)
+                    {
+                        <label>從等級 1 起，逐級以逗號分隔<textarea @bind="requirements"></textarea></label>
+                    }
+                    else { <label>自訂經驗公式（LV）<input @bind="expression" /></label> }
+                }
+            </div>
+            <p><button @onclick="Save">儲存</button> <button @onclick="() => editing = false">取消</button></p>
+        </aside>
+    }
+    <p role="status" class="@(failed ? "error" : "")">@message</p>
+    <table>
+        <thead><tr><th>名稱 / 代碼</th><th>分類</th><th>設定</th><th>狀態</th><th>操作</th></tr></thead>
+        <tbody>
+        @foreach (var row in Items.Where(x => (filter == "" || filter == Group(x)) &&
+            $"{x.Id} {x.Name} {x.Code}".Contains(search, StringComparison.OrdinalIgnoreCase)))
+        {
+            <tr>
+                <td>@row.Name<small>@row.Code · @($"v{row.Version}")</small></td>
+                <td>@Translate(Group(row))</td><td>@Summary(row)</td><td>@(row.Enabled ? "啟用" : "停用")</td>
+                <td>
+                    <button class="compact" @onclick="() => Edit(row)">編輯</button>
+                    <button class="compact" @onclick="() => Edit(row, true)">複製</button>
+                    <button class="compact" @onclick="() => Apply(() => Catalog.SaveGrowthAsync(row with { Enabled = !row.Enabled }, false))">@(row.Enabled ? "停用" : "啟用")</button>
+                    @if (row.Enabled) { <a href="@("/growth/preview?item=" + Uri.EscapeDataString(row.Id))">試算</a> }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</main>

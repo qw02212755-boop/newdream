@@ -55,7 +55,7 @@ public sealed partial class ContentCatalog(IContentStore store)
         if (batch is not { Length: > 0 } || batch.Any(x => x is null || kind != null && x.Kind != kind))
             throw new InvalidDataException("請提供非空且類型正確的資料陣列。");
 
-        if (batch.Any(x => x is StatDefinition or FormulaDefinition))
+        if (batch.Any(x => x is StatDefinition or FormulaDefinition or GrowthDefinition))
             throw new InvalidDataException("請使用能力或公式專用匯入功能。");
         return store.UpdateAsync(current =>
             seedOnly && current.Any(x => x.Kind == kind) ? [] : Validate(current, batch));
@@ -110,6 +110,7 @@ public sealed partial class ContentCatalog(IContentStore store)
                     throw new InvalidDataException($"外部對照重複「{key.Version} / {key.Id}」。");
         }
         ValidateFormulas(all.Values);
+        ValidateGrowth(all);
         return batch;
     }
 }

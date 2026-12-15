@@ -13,6 +13,9 @@ builder.Services.AddDbContextFactory<GameDbContext>(options =>
 
 builder.Services.AddScoped<IContentStore, SqliteContentStore>();
 builder.Services.AddScoped<ContentCatalog>();
+builder.Services.AddScoped<ICharacterStore, CharacterStore>();
+builder.Services.AddSingleton(System.Text.Json.JsonSerializer.Deserialize<GrowthDefaults>(
+    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "growth.json")), System.Text.Json.JsonSerializerOptions.Web)!);
 builder.Services.AddSingleton(System.Text.Json.JsonSerializer.Deserialize<PcResearch>(
     File.ReadAllText(Path.Combine(builder.Environment.ContentRootPath, "pc-research.json")),
     System.Text.Json.JsonSerializerOptions.Web)!);
@@ -30,6 +33,9 @@ app.Use(async (context, next) =>
 app.MapStaticAssets();
 app.UseAntiforgery();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+app.MapGet("/growth-data/{kind}.json", async (string kind, ContentCatalog catalog) =>
+    Results.File(System.Text.Encoding.UTF8.GetBytes(await catalog.ExportGrowthAsync(kind)),
+        "application/json", "growth-data.json"));
 app.MapGet("/formulas.json", async (ContentCatalog catalog) =>
     Results.File(System.Text.Encoding.UTF8.GetBytes(await catalog.ExportFormulasAsync()),
         "application/json", "formulas.json"));
@@ -63,6 +69,8 @@ await using (var scope = app.Services.CreateAsyncScope())
         "elements.json")), ContentCatalog.Element, seedOnly: true);
     await catalog.ImportStatsAsync(await File.ReadAllTextAsync(Path.Combine(app.Environment.ContentRootPath,
         "stats.json")), seedOnly: true);
+    await catalog.ImportGrowthAsync(await File.ReadAllTextAsync(Path.Combine(app.Environment.ContentRootPath,
+        "growth-seeds.json")), seed: true);
 }
 
 app.Run();

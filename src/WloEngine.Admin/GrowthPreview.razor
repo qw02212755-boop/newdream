@@ -1,0 +1,117 @@
+@using WloEngine.Application
+@using WloEngine.Domain
+@inject ContentCatalog Catalog
+@inject GrowthDefaults Defaults
+@inject PcResearch Pc
+
+@if (templates.Length == 0)
+{
+    <p>沒有可用模板，請確認元素、成長規則與經驗曲線已啟用。</p>
+}
+else
+{
+    <main>
+        <p>試算使用獨立副本，不會修改持有角色。變更設定後請重新模擬。</p>
+        <fieldset disabled="@busy" style="border:0;padding:0">
+            <div class="fields numbers">
+                <label>人物或寵物<select @bind="template" @bind:after="SelectTemplate">
+                    @foreach (var t in templates) { <option value="@t.Id">@(t is PetTemplate ? "寵物" : "人物") · @t.Name</option> }
+                </select></label>
+                <label>元素<select @bind="element">@foreach (var e in elements) { <option value="@e.Id">@e.Name</option> }</select></label>
+                <label>成長規則<select @bind="profile" @bind:after="SelectProfile">@foreach (var g in profiles) { <option value="@g.Id">@g.Name</option> }</select></label>
+                <label>配點模式<select @bind="mode">@foreach (var m in GrowthManager.Modes) { <option value="@m.Key">@m.Value</option> }</select></label>
+                <label>經驗曲線<select @bind="curve" @bind:after="SelectCurve">@foreach (var c in curves) { <option value="@c.Id">@c.Name</option> }</select></label>
+                <label>初始等級<input type="number" @bind="start" /></label>
+                <label>目標等級<input type="number" @bind="target" /></label>
+                <label>隨機種子<input type="number" @bind="seed" /></label>
+                <label>模擬次數<select @bind="count">@foreach (int n in new[] { 1, 100, 1000, 10000 }) { <option value="@n">@n 次</option> }</select></label>
+            </div>
+            <table class="numbers">
+                <thead><tr><th>能力</th>@foreach (var k in initial.Keys) { <th>@k</th> }</tr></thead>
+                <tbody>
+                    <tr><th>初始值</th>@foreach (var k in initial.Keys) { <td><input aria-label="@($"初始 {k}")" type="number" @bind="initial[k]" /></td> }</tr>
+                    <tr><th>權重</th>@foreach (var k in initial.Keys) { <td><input aria-label="@($"權重 {k}")" type="number" @bind="weights[k]" /></td> }</tr>
+                </tbody>
+            </table>
+            <p><label>研究試算（台灣 PC 未驗證候選，HP 為 2023 年，SP 未知）
+                <input type="checkbox" @bind="research" @bind:after="Calculate" /></label></p>
+            <button @onclick="Run">開始模擬</button>
+        </fieldset>
+        @if (busy) { <button @onclick="() => cancellation?.Cancel()">取消模擬</button> }
+    </main>
+}
+<p class="error" role="status">@error</p>
+@if (result != null && Actor is { } actor)
+{
+    <main>
+        <h2>@actor.Plan.Name · 第一次模擬副本</h2>
+        <p>等級 @actor.Level ／ @(actor.Plan.Costs.Length + 1)　經驗 @actor.Experience ／ @(actor.NextCost?.ToString() ?? "滿級")　累積經驗 @actor.TotalExperience</p>
+        <output>已分配 @actor.Spent 點 · 未分配 @actor.Unspent 點</output>
+        <div class="tools">
+            <label>增加經驗<input type="number" @bind="xp" /></label>
+            <button @onclick='() => Change("gain")'>獲得經驗</button>
+        </div>
+        <table class="numbers">
+            <thead><tr><th>能力</th><th>初始</th><th>升級配點</th><th>最終</th><th>新增配點</th><th>預覽</th></tr></thead>
+            <tbody>
+            @for (int i = 0; i < actor.Plan.Codes.Length; i++)
+            {
+                var k = actor.Plan.Codes[i];
+                <tr><td>@k</td><td>@actor.Plan.Initial[i]</td><td>@actor.Allocated[i]</td><td>@actor.Value(i)</td>
+                    <td><input type="number" aria-label="@($"配點 {k}")" disabled="@(pending != null)" @bind="allocation[k]" /></td><td>@(pending?[i])</td></tr>
+            }
+            </tbody>
+        </table>
+        <p>
+            <button @onclick='() => Change("preview")'>預覽配點</button>
+            <button disabled="@(pending == null)" @onclick='() => Change("confirm")'>確認配點</button>
+            <button @onclick='() => Change("cancel")'>取消配點</button>
+        </p>
+        <h3>@(research ? "研究試算 · 未驗證，不代表寵物公式" : "正式公式")</h3>
+        <div class="tools">@foreach (var entry in derived) { <span>@entry.Key　@(entry.Value?.ToString() ?? "未知")</span> }</div>
+        <h3>逐級自動成長曲線（不含事後手動配點）</h3>
+        @for (int i = 0; i < actor.Plan.Codes.Length; i++)
+        {
+            <b style="color:@Colors[i % Colors.Length]">@actor.Plan.Codes[i]　</b>
+        }
+        <svg viewBox="0 0 700 160" width="100%" role="img" aria-label="逐級成長曲線">
+            @for (int i = 0; i < actor.Plan.Codes.Length; i++)
+            {
+                <polyline fill="none" stroke="@Colors[i % Colors.Length]" stroke-width="2" points="@Points(actor, i)" />
+            }
+        </svg>
+        <small>等級 @actor.Plan.Start → @actor.Level</small>
+        <details>
+            <summary>每級成長紀錄（@string.Join("、", actor.Plan.Codes)）</summary>
+            @foreach (var gain in actor.History)
+            {
+                <div>等級 @gain.Level · 消耗 @gain.Cost 經驗 · 發放 @gain.Award 點 · 自動 @string.Join(" / ", gain.Added) · 剩餘 @gain.Remaining</div>
+            }
+        </details>
+    </main>
+    <aside>
+        <h2>@result.Count 次模擬統計</h2>
+        <p>以下為原始批次結果，不含事後操作。比例以已分配總量計算。</p>
+        <table>
+            <thead><tr><th>能力</th><th>平均</th><th>最低</th><th>最高</th><th>標準差</th><th>成長占比</th></tr></thead>
+            <tbody>
+                @foreach (var s in result.Statistics)
+                {
+                    <tr><td>@s.Code</td><td>@s.Mean.ToString("F2")</td><td>@s.Minimum</td><td>@s.Maximum</td><td>@s.Deviation.ToString("F2")</td><td>@s.Share.ToString("P2")</td></tr>
+                }
+            </tbody>
+        </table>
+        <h3>最終能力分布（數值與次數）</h3>
+        @foreach (var s in result.Statistics)
+        {
+            var peak = s.Distribution.Values.Max();
+            <details open>
+                <summary>@s.Code</summary>
+                @foreach (var bin in s.Distribution)
+                {
+                    <div>@bin.Key 點 <meter min="0" max="@peak" value="@bin.Value"></meter> @bin.Value 次</div>
+                }
+            </details>
+        }
+    </aside>
+}

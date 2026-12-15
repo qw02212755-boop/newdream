@@ -1,4 +1,9 @@
 @page "/"
+@page "/characters"
+@page "/pets"
+@page "/growth"
+@page "/level-curves"
+@page "/growth/preview"
 @page "/formulas"
 @page "/formulas/editor"
 @page "/formulas/preview"
@@ -50,8 +55,20 @@
 <body>
     <strong>WloEngine 管理後台</strong>
     <nav><a href="/">元素屬性</a><a href="/stats">能力值管理</a><a href="/stats/preview">能力值試算</a><a href="/formulas">公式管理</a><a href="/formulas/preview">公式試算</a></nav>
+    <nav data-enhance-nav="false">
+        <a href="/characters">人物模板</a><a href="/pets">寵物模板</a><a href="/growth">成長規則</a>
+        <a href="/level-curves">經驗曲線</a><a href="/growth/preview">成長模擬</a>
+    </nav>
     <h1>@Title</h1>
-    @if (Path.StartsWith("formulas"))
+    @if (Path == "growth/preview")
+    {
+        <GrowthPreview Item="@Item" @rendermode="InteractiveServer" />
+    }
+    else if (Path is "characters" or "pets" or "growth" or "level-curves")
+    {
+        <GrowthManager Page="@Path" @rendermode="InteractiveServer" />
+    }
+    else if (Path.StartsWith("formulas"))
     {
         <FormulaPanel Page="@Path" ItemId="@Edit" Copy="@Copy" @rendermode="InteractiveServer" />
     }
@@ -127,9 +144,12 @@
 </html>
 
 @code {
+    [SupplyParameterFromQuery] public string? Item { get; set; }
     private string Path => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
     [SupplyParameterFromQuery] public bool Copy { get; set; }
     private string Title => Path switch {
+        "characters" => "人物模板", "pets" => "寵物模板", "growth" => "成長規則",
+        "level-curves" => "經驗曲線", "growth/preview" => "成長模擬",
         "formulas" => "公式管理", "formulas/editor" => "公式編輯",
         "formulas/preview" => "公式試算", "formulas/history" => "公式歷史", "stats" => "能力值管理", "stats/preview" => "能力值試算", _ => "元素屬性" };
     [SupplyParameterFromQuery] public string? Q { get; set; }
