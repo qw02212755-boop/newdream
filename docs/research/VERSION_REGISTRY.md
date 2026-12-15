@@ -7,6 +7,7 @@
 | `PC_TW_ORIGINAL` | 早期台灣 PC 原版，底層計算公式優先基準 |
 | `PC_HK_NEW` | 香港新版 PC |
 | `PC_RHODE_ISLAND` | Rhode Island PC |
+| `PC_RHODESTORY_SAMPLE_001` | [獨立研究樣本](PC_SAMPLE_INVENTORY.md)，版本未確認，不等同 PC_TW_ORIGINAL、PC_RHODE_ISLAND 或 PC_1183 |
 | `PC_IGG` | IGG PC |
 | `PC_JP` | 日本 PC |
 | `PC_CN` | 中國大陸 PC |
