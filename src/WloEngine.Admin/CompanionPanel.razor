@@ -13,6 +13,7 @@
 <label>人寵 <select @bind="template" @bind:after="Reset">
 @foreach(var t in pets){<option value="@t.Id">@t.Name</option>}
 </select></label>
+<label>自訂習得技能 <select @bind="rewardId"><option value="">僅保留文字引用</option>@foreach(var skill in rewards){<option value="@skill.Id">@skill.Name v@(skill.Version)</option>}</select></label>
 <label>版本 <input @bind="version" /></label>
 <label>起始等級 <input type="number" @bind="level"/></label>
 <label><input type="checkbox" @bind="consume"/>自訂轉生消耗一份材料</label>
@@ -65,7 +66,10 @@ var s=current.After;
     TrialStep[] history=[];
     TrialStep? preview;
 
+    SkillTemplate[] rewards=[];
+    string rewardId="";
     protected override async Task OnInitializedAsync(){
+        rewards=(await Catalog.SkillsAsync()).Where(s=>s.Enabled).ToArray();
         pets=(await Catalog.GrowthAsync()).OfType<PetTemplate>().Where(t=>t.Enabled && t.Category=="HumanPet").ToArray();
         if(!pets.Any(t=>t.Id==template)) template=pets.FirstOrDefault()?.Id??"";
         Reset();
@@ -92,6 +96,10 @@ var s=current.After;
             var rules=new CompanionRules(template,version,fields.ToDictionary(x=>x.Key,
                 x=>new RuleEvidence(x.Value,"沙盒輸入",string.IsNullOrWhiteSpace(x.Value)?"Unknown":"Custom")));
             if(consume)rules.Fields["轉生材料"]=new(material,"沙盒輸入","Custom");
+            if(rewards.FirstOrDefault(s=>s.Id==rewardId) is {} skill){
+                rules=rules with{RewardSkill=new(skill with{History=[]},1)};
+                rules.Fields["技能"]=new(skill.Id,"沙盒模板","Custom");
+            }
             Store.StartTrial(pet,rules,stars,equipped);
             ids=Store.TrialIds();
             Load(pet.Id);

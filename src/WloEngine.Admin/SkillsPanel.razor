@@ -1,0 +1,161 @@
+@using System.Text.Json
+@using WloEngine.Application
+@using WloEngine.Domain
+@using WloEngine.Infrastructure
+@inject ContentCatalog Catalog
+@inject ICharacterStore Actors
+@inject ResearchStore Store
+@inject GrowthDefaults Defaults
+
+<p>Custom · Synthetic 自訂測試。<a href="/research/evidence" data-enhance-nav="false">查看 Skill.dat 文字證據</a></p>
+<p role="status">@notice</p>
+<h2>一、技能版本</h2>
+<button @onclick="Seed">加入缺少的自訂範例</button>
+<select @bind="choice" @bind:after="Edit">
+@for(int i=0;i<versions.Length;i++){
+var s=versions[i];
+<option value="@i">@s.Name v@(s.Version) · @s.SourceType / @s.VerificationStatus</option>
+}
+</select>
+@if(versions.Length>0){
+<p>來源 @(Selected.Origin?.Version??"專案自訂") · 原始 ID @(Selected.Origin?.OriginalId??"未知")</p>
+@foreach(var e in Selected.Effects){
+<div>@e.Kind @e.Key @(e.Formula==null?"":$"{e.Formula.Id} v{e.Formula.Version} · {e.Formula.Expression}")</div>
+}
+}
+<details>
+<summary>新增或編輯模板及公式</summary>
+<p>新增請改 Id、Code。修改運算時也須提高公式 Version。歷史版本只能讀取或另存。</p>
+<textarea rows="16" aria-label="技能模板" style="width:100%" @bind="json"></textarea>
+<button @onclick="Save">儲存新版本</button>
+</details>
+<h2>二、授予與來源</h2>
+<button @onclick="Create">建立試算角色</button>
+<label>角色識別碼 <input @bind="actorId"/></label>
+<button @onclick="Load">讀取角色</button>
+<a href="/items" data-enhance-nav="false">管理裝備</a>
+@foreach(var id in trials){<button @onclick="()=>Trial(id)">人寵試驗 @(id.ToString()[..8])</button>}
+@if(actor!=null){
+<p>@actor.Plan.Name · @actor.Id · 裝備 @string.Join("、",actor.Bag.Worn().Select(x=>x.Item.Template.Name))</p>
+<label>技能等級 <input type="number" @bind="rank"/></label>
+@if(!research){<button @onclick="Grant">永久授予</button>}
+@foreach(var known in actor.Learned){<p>永久 · @Label(known)</p>}
+@foreach(var row in actor.Bag.Worn()){
+if(row.Item.Template.GrantedSkill is {} temp){<p>裝備 @row.Item.Id · @Label(temp)</p>}
+}
+}
+<h2>三、獨立試算</h2>
+<p>固定建立當下的能力、技能與裝備。重新建立可採用最新角色。自訂生命及魔力上限均為 100。</p>
+<label>生命 <input type="number" @bind="hp"/></label>
+<label>魔力 <input type="number" @bind="sp"/></label>
+<label>種子 <input type="number" @bind="seed"/></label>
+<details>
+<summary>指定目標與初始狀態</summary>
+<p>Side 的 0 代表友方，1 代表敵方。下方依序為額外單位及施放者狀態。</p>
+<textarea rows="10" style="width:100%" aria-label="場景目標" @bind="targets"></textarea>
+<textarea aria-label="初始狀態" @bind="states"></textarea>
+</details>
+<button @onclick="Start">建立場景</button>
+@foreach(var id in scenes){<button @onclick="()=>Show(id)">場景 @(id.ToString()[..8])</button>}
+@if(current!=null){
+var scene=current.Result.Scene;
+<h3>@Label(scene.Skill) · 回合 @scene.Round · 版本 @scene.Revision · 種子 @scene.Seed</h3>
+<p>魔力消耗 @scene.Skill.Template.Cost · @scene.Skill.Template.Camp · 最多 @scene.Skill.Template.Limit 名 · @scene.Skill.Template.Life</p>
+@foreach(var u in scene.Units){
+<label><input type="checkbox" checked="@chosen.Contains(u.Unit.Id)" @onchange="()=>Toggle(u.Unit.Id)"/>@u.Unit.Name · @Describe(u) · @string.Join(" ",u.Values(scene.Stats).Select(x=>$"{x.Key} {x.Value}"))</label>
+}
+<button @onclick="()=>Preview(false)">預覽施放</button>
+<button @onclick="()=>Preview(true)">預覽結束回合</button>
+@if(pending!=null){
+<button @onclick="Commit">確認結算</button>
+<p>預覽結果 · @string.Join(" / ",pending.Result.Scene.Units.Select(Describe))</p>
+}
+@foreach(var trace in (pending??current).Result.Trace){
+<p>@trace.Kind @trace.Formula @(trace.Version==null?"":$"v{trace.Version}") @trace.Amount · @trace.Before.Unit.Name · @Describe(trace.Before) → @Describe(trace.After)</p>
+<small>@string.Join(" ",trace.Inputs.Select(k=>$"{k.Key}={k.Value}"))</small>
+}
+<details><summary>查閱已保存的結算紀錄</summary>
+<input type="number" @bind="look"/><button @onclick="History">查閱版本</button>
+<pre style="white-space:pre-wrap">@history</pre></details>
+}
+@code{
+    static readonly JsonSerializerOptions Format=new(){WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow};
+    static string Label(SkillRank s)=>$"{s.Template.Name} v{s.Template.Version} 等級 {s.Level}";
+    static string Describe(SkillUnit u)=>$"HP {u.Unit.Hp} SP {u.Sp} "+string.Join(" ",u.States.Select(x=>$"{x.Key}({x.Remaining}回合)"));
+    string notice="",actorId="",history="",states="[]",json="",targets="";
+    int choice,revision,rank=1,hp=70,sp=30,seed=42,look;
+    bool research,busy;
+    Guid[] scenes=[],trials=[];
+    SkillTemplate[] versions=[];
+    CharacterInstance? actor;
+    CastPreview? current,pending;
+    HashSet<string> chosen=[];
+    SkillTemplate Selected=>versions.ElementAtOrDefault(choice)??throw new InvalidDataException("請先新增技能。");
+    protected override async Task OnInitializedAsync(){
+        targets=JsonSerializer.Serialize(new[]{new SkillUnit(new("dummy","測試目標",BattleSide.Enemy,1,100,80,0,0,0,"Custom"),10,100,
+            SkillTemplate.Attributes.ToDictionary(x=>x,x=>1m),[],null)},Format);
+        await Refresh();
+        scenes=Store.SceneIds();
+        trials=Store.TrialIds();
+    }
+    async Task Guard(Func<Task> fn){
+        if(busy)return;
+        busy=true;
+        notice="";
+        try{await fn();}catch(Exception e){notice=e.Message;}
+        finally{busy=false;}
+    }
+    async Task Refresh(){
+        versions=(await Catalog.SkillsAsync()).SelectMany(s=>s.History.Prepend(s with{History=[]})).ToArray();
+        choice=0; Edit();
+    }
+    void Edit()=>json=JsonSerializer.Serialize(versions.ElementAtOrDefault(choice)??SkillTemplate.Samples()[0],Format);
+    Task Seed()=>Guard(async()=>{
+        foreach(var t in SkillTemplate.Samples().Where(t=>!versions.Any(v=>v.Id==t.Id)))await Catalog.SaveSkillAsync(t,null);
+        await Refresh();notice="已載入範例";
+    });
+    Task Save()=>Guard(async()=>{
+        var t=JsonSerializer.Deserialize<SkillTemplate>(json,Format)!;
+        await Catalog.SaveSkillAsync(t,versions.Any(v=>v.Id==t.Id)?t.Version:null);
+        await Refresh();notice="已保存技能";
+    });
+    Task Create()=>Guard(async()=>{
+        var t=(await Catalog.GrowthAsync()).OfType<CharacterTemplate>().First(t=>t.Kind=="character"&&t.Enabled);
+        var a=await Catalog.SpawnAsync(t.Id,Defaults,42);
+        revision=await Actors.SaveAsync(a,0);
+        actor=a;actorId=a.Id.ToString();research=false;
+    });
+    Task Load()=>Guard(async()=>{(actor,revision)=await Actors.LoadAsync(Guid.Parse(actorId));research=false;});
+    Task Trial(Guid id)=>Guard(()=>{actor=Store.Steps(id)[0].After.LinkBag().Pet;research=true;return Task.CompletedTask;});
+    Task Grant()=>Guard(async()=>{
+        var (a,v)=await Actors.LoadAsync(actor!.Id);
+        if(research||revision!=v)throw new InvalidDataException("請重新讀取角色。");
+        if(a.Learn(new(Selected,rank)))revision=await Actors.SaveAsync(a,v);
+        actor=a;notice="已習得";
+    });
+    Task Start()=>Guard(async()=>{
+        if(actor==null)throw new InvalidDataException("請選擇角色。");
+        if(!research)(actor,revision)=await Actors.LoadAsync(actor.Id);
+        var scene=await Catalog.Scenario(actor,new(Selected,rank),seed,hp,sp,JsonSerializer.Deserialize<TimedEffect[]>(states)!,
+            JsonSerializer.Deserialize<SkillUnit[]>(targets)!);
+        Store.StartScene(scene);scenes=Store.SceneIds();Open(scene.Id);
+    });
+    void Open(Guid id){
+        current=Store.Scene(id);pending=null;history="";chosen.Clear();
+        var scene=current.Result.Scene;
+        chosen.Add(scene.Skill.Template.AllowSelf?scene.Units[0].Unit.Id:scene.Units.Last().Unit.Id);
+    }
+    Task Show(Guid id)=>Guard(()=>{Open(id);return Task.CompletedTask;});
+    void Toggle(string id){pending=null;if(!chosen.Add(id))chosen.Remove(id);}
+    Task Preview(bool end)=>Guard(()=>{
+        pending=null;
+        var scene=current!.Result.Scene;
+        pending=Store.PreviewSkill(scene.Id,scene.Revision,new(Guid.NewGuid(),scene.Units[0].Unit.Id,[..chosen],end));
+        return Task.CompletedTask;
+    });
+    Task Commit()=>Guard(()=>{
+        if(pending!=null){current=Store.ConfirmSkill(pending);pending=null;notice="已結算";}
+        return Task.CompletedTask;
+    });
+    Task History()=>Guard(()=>{history=JsonSerializer.Serialize(Store.Scene(current!.Result.Scene.Id,look).Result.Trace,Format);return Task.CompletedTask;});
+}
