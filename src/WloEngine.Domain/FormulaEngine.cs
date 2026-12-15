@@ -9,6 +9,7 @@ public sealed class FormulaEngine : IStatFormula
     private readonly Dictionary<string, string> bindings = [];
     private readonly Dictionary<string, MathExpression> parsed = [];
     private readonly Dictionary<string, decimal> context;
+    public Func<int>? LevelProvider { get; init; }
     private readonly Dictionary<string, HashSet<string>> dependencies = [];
     private readonly List<string> order = [];
     public IReadOnlyList<string> Order => order;
@@ -96,6 +97,7 @@ public sealed class FormulaEngine : IStatFormula
         decimal? Resolve(string key)
         {
             var (layer, name) = Split(key);
+            if (layer == "CTX" && name == "LV" && LevelProvider != null) return LevelProvider();
             if (layer == "CTX") return context.TryGetValue(name, out var n) ? n : null;
             var stat = stats[name];
             var value = stat.IsDerived ? Run(Binding(stat.Id)) : readBase(stat.Code);

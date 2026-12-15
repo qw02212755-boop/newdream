@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="player-classes.json" LogicalName="PlayerClasses" />
     <EmbeddedResource Include="../../docs/research/PC_*_OBSERVATIONS.csv" LogicalName="%(Filename)" />
     <ProjectReference Include="..\WloEngine.Domain\WloEngine.Domain.csproj" />
   </ItemGroup>

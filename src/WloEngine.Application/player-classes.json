@@ -1,0 +1,84 @@
+{
+  "Version": 1,
+  "Rules": {},
+  "Series": [
+    {
+      "Id": "warrior",
+      "Name": "戰士系",
+      "Affinity": "STR"
+    },
+    {
+      "Id": "mage",
+      "Name": "法師系",
+      "Affinity": "INT"
+    }
+  ],
+  "Classes": [
+    {
+      "Id": "class.killer",
+      "Code": "KILLER",
+      "Name": "殺手",
+      "SeriesId": "warrior",
+      "BonusStatCode": "ATK",
+      "Percent": 10,
+      "CloakId": "cloak.killer",
+      "SkillId": "skill.killer",
+      "SkillName": "暗殺"
+    },
+    {
+      "Id": "class.samurai",
+      "Code": "SAMURAI",
+      "Name": "武士",
+      "SeriesId": "warrior",
+      "BonusStatCode": "DEF",
+      "Percent": 10,
+      "CloakId": "cloak.samurai",
+      "SkillId": "skill.samurai",
+      "SkillName": "聖殿之盾"
+    },
+    {
+      "Id": "class.knight",
+      "Code": "KNIGHT",
+      "Name": "騎士",
+      "SeriesId": "warrior",
+      "BonusStatCode": "SPD",
+      "Percent": 10,
+      "CloakId": "cloak.knight",
+      "SkillId": "skill.knight",
+      "SkillName": "騎士精神"
+    },
+    {
+      "Id": "class.sage",
+      "Code": "SAGE",
+      "Name": "智者",
+      "SeriesId": "mage",
+      "BonusStatCode": "MATK",
+      "Percent": 10,
+      "CloakId": "cloak.sage",
+      "SkillId": "skill.sage",
+      "SkillName": "詛咒"
+    },
+    {
+      "Id": "class.priest",
+      "Code": "PRIEST",
+      "Name": "牧師",
+      "SeriesId": "mage",
+      "BonusStatCode": "MDEF",
+      "Percent": 10,
+      "CloakId": "cloak.priest",
+      "SkillId": "skill.priest",
+      "SkillName": "安息"
+    },
+    {
+      "Id": "class.prophet",
+      "Code": "PROPHET",
+      "Name": "先知",
+      "SeriesId": "mage",
+      "BonusStatCode": "SPD",
+      "Percent": 10,
+      "CloakId": "cloak.prophet",
+      "SkillId": "skill.prophet",
+      "SkillName": "預言"
+    }
+  ]
+}

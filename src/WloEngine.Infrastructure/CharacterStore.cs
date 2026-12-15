@@ -5,7 +5,7 @@ using WloEngine.Domain;
 
 namespace WloEngine.Infrastructure;
 
-public sealed class CharacterStore(IDbContextFactory<GameDbContext> factory) : ICharacterStore
+public sealed partial class CharacterStore(IDbContextFactory<GameDbContext> factory, IEntryServiceFactory? services = null) : ICharacterStore, IPlayerClasses
 {
     public async Task<int> SaveAsync(CharacterInstance instance, int revision)
     {
@@ -13,6 +13,9 @@ public sealed class CharacterStore(IDbContextFactory<GameDbContext> factory) : I
         string key = instance.Id.ToString();
         var row = await db.Characters.FindAsync(key);
         if ((row?.Revision ?? 0) != revision) throw new InvalidOperationException("實例版本已變更。");
+        var original = row == null ? null : JsonSerializer.Deserialize<CharacterInstance>(row.Snapshot);
+        if (original?.Entry != instance.Entry || (original != null && original.Plan.ClassId != instance.Plan.ClassId))
+            throw new InvalidOperationException("請透過專用入職交易變更職業。");
         if (row == null)
         {
             row = new OwnedCharacter { Id = key, Snapshot = "" };

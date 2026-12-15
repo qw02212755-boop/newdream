@@ -1,0 +1,165 @@
+@using WloEngine.Application
+@using WloEngine.Domain
+@using System.Text.Json
+@inject IPlayerClasses Jobs
+@inject ContentCatalog Content
+@inject GrowthDefaults Defaults
+<nav data-enhance-nav="false">
+<a href="/classes">職業設定</a><a href="/class-change">入職條件</a>
+<a href="/class-change/preview">沙盒試算</a><a href="/class-change/history">正式入職紀錄</a>
+</nav>
+@if (data != null)
+{
+<main>
+<p>台灣 PC 研究基準 · @(data.Version==1?"初始設定":"自訂設定") 第 @data.Version 版。基礎能力判定尚待確認。專案每級 @Defaults.PointsPerLevel["hero"] 點，入職不額外發點。</p>
+@if(Page=="classes")
+{
+<h2>職業系列</h2>
+@foreach(var i in Enumerable.Range(0,data.Series.Length))
+{
+    var s=data.Series[i];
+    <div class="fields">
+    <label>識別碼<input disabled="@(i<seriesCount)" @bind:get="s.Id" @bind:set="v=>data.Series[i]=s with {Id=v!}"/></label>
+    <label>系列名稱<input @bind:get="s.Name" @bind:set="v=>data.Series[i]=s with {Name=v!}"/></label>
+    <label>偏向<select @bind:get="s.Affinity" @bind:set="v=>data.Series[i]=s with {Affinity=v!}"><option>STR</option><option>INT</option></select></label>
+    </div>
+}
+<button @onclick="AddSeries">新增系列</button>
+<h2>職業與披風</h2>
+<p>倍率以百分點填寫。披風能力、特殊效果和職業被動若未知請留空。變更只適用後續入職，已入職角色保留規則快照。</p>
+@foreach(var i in Enumerable.Range(0,data.Classes.Length))
+{
+    var c=data.Classes[i];
+    <details @key="i">
+    <summary>@c.Name · @c.Code · @c.BonusStatCode +@(c.Percent)% · @c.SkillName</summary>
+    <div class="fields">
+    <label>職業識別碼<input disabled="@(i<classCount)" @bind:get="c.Id" @bind:set="v=>data.Classes[i]=c with {Id=v!}"/></label>
+    <label>代碼<input @bind:get="c.Code" @bind:set="v=>data.Classes[i]=c with {Code=v!}"/></label>
+    <label>名稱<input @bind:get="c.Name" @bind:set="v=>data.Classes[i]=c with {Name=v!}"/></label>
+    <label>系列<select @bind:get="c.SeriesId" @bind:set="v=>data.Classes[i]=c with {SeriesId=v!}">@foreach(var s in data.Series){<option value="@s.Id">@s.Name</option>}</select></label>
+    <label>加成能力<select @bind:get="c.BonusStatCode" @bind:set="v=>data.Classes[i]=c with {BonusStatCode=v!}">@foreach(var st in stats.Where(x=>x.IsDerived)){<option>@st.Code</option>}</select></label>
+    <label>加成百分點<input type="number" step="any" @bind:get="c.Percent" @bind:set="v=>data.Classes[i]=c with {Percent=v!}"/></label>
+    <label>披風識別碼<input @bind:get="c.CloakId" @bind:set="v=>data.Classes[i]=c with {CloakId=v!}"/></label>
+    <label>披風能力代碼<input @bind:get="c.CloakStat" @bind:set="v=>data.Classes[i]=c with {CloakStat=v!}"/></label>
+    <label>披風特殊效果<input @bind:get="c.CloakEffectId" @bind:set="v=>data.Classes[i]=c with {CloakEffectId=v!}"/></label>
+    <label>特殊被動引用<input @bind:get="c.PassiveEffectId" @bind:set="v=>data.Classes[i]=c with {PassiveEffectId=v!}"/></label>
+    <label>職技引用<input @bind:get="c.SkillId" @bind:set="v=>data.Classes[i]=c with {SkillId=v!}"/></label>
+    <label>任務技能<input @bind:get="c.SkillName" @bind:set="v=>data.Classes[i]=c with {SkillName=v!}"/></label>
+    </div></details>
+}
+<button @onclick="AddClass">新增職業</button>
+<h2>入職規則</h2>
+<div class="fields">
+<label>最低等級<input type="number" @bind:get="Rules.Minimum" @bind:set="v=>Rules=Rules with {Minimum=v!}"/></label>
+<label>最高等級<input type="number" @bind:get="Rules.Maximum" @bind:set="v=>Rules=Rules with {Maximum=v!}"/></label>
+<label>扣除等級<input type="number" @bind:get="Rules.Offset" @bind:set="v=>Rules=Rules with {Offset=v!}"/></label>
+<label>前置任務<input @bind:get="Rules.Trial" @bind:set="v=>Rules=Rules with {Trial=v!}"/></label>
+<label>執行者<input @bind:get="Rules.Officer" @bind:set="v=>Rules=Rules with {Officer=v!}"/></label>
+<label>職技任務<input @bind:get="Rules.SkillQuest" @bind:set="v=>Rules=Rules with {SkillQuest=v!}"/></label>
+<label>能力判定<select @bind:get="Rules.StatSource" @bind:set="v=>Rules=Rules with {StatSource=v!}"><option value="Base">基礎（研究預設）</option><option value="Final">加成後（自訂）</option></select></label>
+<button @onclick="Save">儲存職業設定</button></div>
+}
+else if(Page=="class-change/history")
+{
+<h2>正式入職紀錄</h2>
+@if(history.Length==0){<p>目前沒有正式入職紀錄。沙盒試算不寫入歷史。</p>}
+@foreach(var row in history)
+{
+    var entry=JsonSerializer.Deserialize<CharacterInstance>(row.After)!.Entry!;
+    <details><summary>@entry.At.ToString("u") · @row.Player · @entry.Class.Name · @entry.PreviousLevel → @entry.NewLevel</summary>
+    <p>披風 @entry.Cloak.CloakId · 職技任務 @entry.SkillQuest</p>
+    <h3>入職前快照</h3><pre>@row.Before</pre><h3>入職後快照</h3><pre>@row.After</pre></details>
+}
+}
+else
+{
+<h2>@(Page=="class-change"?"入職資格檢查":"獨立沙盒")</h2>
+<p>等級 @Rules.Minimum 至 @Rules.Maximum，尚未入職，完成「@Rules.Trial」，由 @Rules.Officer 執行。背包須容納所有裝備與披風。</p>
+@if(Page=="class-change"){<p class="error">正式入職已阻擋，缺少任務、神官、背包及卸裝服務。以下僅檢查條件。</p>}
+<div class="fields" @onchange="Clear">
+<label>顯示等級<input type="number" @bind="level"/></label>
+<label>基礎力量<input type="number" @bind="str"/></label><label>基礎智力<input type="number" @bind="intel"/></label>
+@if(Rules.StatSource=="Final"){<label>加成後力量<input type="number" @bind="finalStr"/></label><label>加成後智力<input type="number" @bind="finalInt"/></label>}
+<label>職業<select @bind="target">@foreach(var c in data.Classes){<option value="@c.Id">@c.Name</option>}</select></label>
+<label>執行者<input @bind="officer"/></label>
+<label>完成考驗<input type="checkbox" @bind="trial"/></label>
+<label>空格數<input type="number" @bind="slots"/></label><label>穿戴件數<input type="number" @bind="equipped"/></label>
+@if(Page=="class-change/preview")
+{
+<label>自身裸裝能力值<input type="number" @bind="own"/></label>
+<label>裝備加成<input type="number" @bind="gear"/></label>
+<label>馬鞍速度<input type="number" @bind="saddle"/></label>
+<label>入職後完成職技任務<input type="checkbox" @bind="skill"/></label>
+}
+</div>
+<p>可選系列 · @string.Join("、",data.Series.Where(s=>Allowed.Contains(s.Id)).Select(s=>s.Name))</p>
+<button @onclick="Run">@(Page=="class-change"?"檢查資格":"試算入職")</button>
+@if(result?.Entry is {} e)
+{
+    var bonus=e.Class.Bonus(e.Class.BonusStatCode,own);
+    <h3>@e.Class.Name · 顯示等級 @e.PreviousLevel → @e.NewLevel</h3>
+    <p>研究候選能力等級 @result.EffectiveStatLevel，正式等級 @result.DisplayLevel。力量 @str、智力 @intel 保留。</p>
+    <p>@e.Class.BonusStatCode 自身 @own · 職業 +@bonus · 卸裝後 @(own+bonus) · 重新穿戴試算 @(own+bonus+gear+(e.Class.BonusStatCode=="SPD"?saddle:0))</p>
+    <p>卸下 @equipped 件 · 已發 @e.Cloak.CloakId · 剩餘 @remaining 格 · 披風數值未知</p>
+    <p>取得「@e.SkillQuest」任務資格 · @(e.QualifiedSkill(skill)==null?"尚未取得職技":$"可取得{e.Class.SkillName}")</p>
+}
+}
+<p role="status">@message</p>
+</main>
+}
+
+@code {
+    [Parameter] public string Page {get;set;}="";
+    ClassCatalog? data;
+    EntryRules Rules {get=>data!.Rules;set=>data=data! with { Rules=value };}
+    ClassHistory[] history=[];
+    StatDefinition[] stats=[];
+    int classCount,seriesCount,level=100,str=10,intel=10,finalStr=10,finalInt=10,slots=3,equipped=2,remaining;
+    decimal own=100,gear=20,saddle=10;
+    bool trial=true,skill;
+    string target="",message="",officer="";
+    CharacterInstance? result;
+    string[] Allowed=>PlayerClassChange.Eligible(data!,Rules.StatSource=="Base"?str:finalStr,Rules.StatSource=="Base"?intel:finalInt);
+    protected override async Task OnInitializedAsync()
+    {
+        data=await Jobs.ReadAsync();
+        target=data.Classes.First().Id;
+        officer=Rules.Officer;
+        classCount=data.Classes.Length;
+        seriesCount=data.Series.Length;
+        stats=await Content.StatsAsync();
+        if(Page=="class-change/history") history=await Jobs.HistoryAsync();
+    }
+    void AddSeries()=>data=data! with {Series=[..data.Series,new("","","STR")]};
+    void AddClass()=>data=data! with {Classes=[..data.Classes,new("","","",data.Series[0].Id,"ATK",0,"","","")]};
+    async Task Save()
+    {
+        try
+        {
+            if(data!.Classes.Any(c=>!stats.Any(s=>s.IsDerived && s.Code==c.BonusStatCode))) throw new InvalidDataException("未知的職業能力。");
+            data=await Jobs.UpdateAsync(data);
+            classCount=data.Classes.Length;
+            seriesCount=data.Series.Length;
+            message="設定已保存";
+        }
+        catch(Exception ex){message=ex.Message;}
+    }
+    void Clear(){result=null;message="";}
+    async Task Run()
+    {
+        Clear();
+        try
+        {
+            var inputs=new[]{str,intel};
+            var defs=new[]{"STR","INT"}.Select(k=>stats.Single(x=>x.Code==k)).ToArray();
+            for(int i=0;i<2;i++) defs[i].ValidateBase(inputs[i]);
+            var plan=new GrowthPlan("sandbox","試算","",null,0,null,level,[],"Manual",Defaults.PointsPerLevel["hero"],
+                ["STR","INT"],[str,intel],[..defs.Select(x=>(int)x.MaxValue!.Value)],[0,0]);
+            var sandbox=new SandboxEntry(new(trial,officer,slots,equipped,finalStr,finalInt));
+            var next=await sandbox.RunAsync(plan.Spawn(0),data!,target);
+            if(Page=="class-change") message="符合試算資格，正式服務尚未開放。";
+            else {result=next;remaining=sandbox.FreeSlots;}
+        }
+        catch(Exception ex){message=ex.Message;}
+    }
+}

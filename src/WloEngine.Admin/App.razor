@@ -1,3 +1,7 @@
+@page "/classes"
+@page "/class-change"
+@page "/class-change/preview"
+@page "/class-change/history"
 @page "/research"
 @page "/research/observations"
 @page "/research/pet-growth"
@@ -64,9 +68,14 @@
         <a href="/characters">人物模板</a><a href="/pets">寵物模板</a><a href="/growth">成長規則</a>
         <a href="/level-curves">經驗曲線</a><a href="/growth/preview">成長模擬</a>
         <a href="/research">研究中心</a>
+        <a href="/classes">主角職業</a>
     </nav>
     <h1>@Title</h1>
-    @if (Path.StartsWith("research"))
+    @if (Path.StartsWith("class"))
+    {
+        <ClassPanel Page="@Path" @rendermode="InteractiveServer" />
+    }
+    else if (Path.StartsWith("research"))
     {
         <ResearchPanel Page="@Path" @rendermode="InteractiveServer" />
     }
@@ -158,6 +167,7 @@
     private string Path => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
     [SupplyParameterFromQuery] public bool Copy { get; set; }
     private string Title => Path switch {
+        var p when p.StartsWith("class") => "主角入職與職業管理",
         var p when p.StartsWith("research") => "成長研究中心",
         "characters" => "人物模板", "pets" => "寵物模板", "growth" => "成長規則",
         "level-curves" => "經驗曲線", "growth/preview" => "成長模擬",
