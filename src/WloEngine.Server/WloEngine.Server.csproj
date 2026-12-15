@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\WloEngine.Application\WloEngine.Application.csproj" />
+    <ProjectReference Include="..\WloEngine.Infrastructure\WloEngine.Infrastructure.csproj" />
+    <ProjectReference Include="..\WloEngine.Protocol\WloEngine.Protocol.csproj" />
+  </ItemGroup>
+</Project>

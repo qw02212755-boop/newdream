@@ -1,6 +1,6 @@
 # WloEngine
 
-以 C# 與 .NET 10 LTS 建立的 2D 回合制 MMORPG 框架。採用模組化單體架構，目前可啟動 Blazor 管理首頁，尚無可遊玩的內容。
+以 C# 與 .NET 10 LTS 建立的 2D 回合制 MMORPG 框架。採用模組化單體架構，目前可啟動 Blazor 管理首頁，並已建立背包／任務／回合戰鬥 Domain、權威遊戲伺服器與 Godot PC 客戶端骨架；尚無完整可遊玩的內容。
 
 ## 開始開發
 
@@ -19,6 +19,12 @@ dotnet test
 dotnet run --project src/WloEngine.Admin --urls http://127.0.0.1:5080
 ```
 
+遊戲伺服器骨架可另行啟動：
+
+```bash
+dotnet run --project src/WloEngine.Server --urls http://127.0.0.1:5081
+```
+
 首頁應顯示「WloEngine 管理後台」。以 Ctrl+C 停止。後台尚未加入驗證，僅供本機開發。
 
 ## 專案分工
@@ -30,7 +36,11 @@ dotnet run --project src/WloEngine.Admin --urls http://127.0.0.1:5080
 | Application | 資料匯入、驗證、查詢與儲存介面 |
 | Infrastructure | EF Core 資料存取與 SQLite |
 | Admin | Blazor 伺服器端靜態轉譯及相依性註冊 |
+| Protocol | Godot 客戶端與權威伺服器之間的自訂協定 DTO 與版本 |
+| Server | ASP.NET Core SignalR 權威遊戲伺服器骨架 |
 | Tests | xUnit 單元測試與 SQLite 記憶體整合測試 |
+
+Godot PC 客戶端位於 `client/WloEngine.Client.Godot/`，不加入解決方案，避免一般伺服器建置需要 Godot 匯出模板。架構決策見 [客戶端與伺服器架構](docs/modules/CLIENT_SERVER.md)。
 
 ## 元素資料與匯入
 

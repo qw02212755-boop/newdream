@@ -5,6 +5,8 @@
     <Project Path="src/WloEngine.Core/WloEngine.Core.csproj" />
     <Project Path="src/WloEngine.Domain/WloEngine.Domain.csproj" />
     <Project Path="src/WloEngine.Infrastructure/WloEngine.Infrastructure.csproj" />
+    <Project Path="src/WloEngine.Protocol/WloEngine.Protocol.csproj" />
+    <Project Path="src/WloEngine.Server/WloEngine.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WloEngine.Tests/WloEngine.Tests.csproj" />

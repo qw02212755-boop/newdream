@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WloEngine.Infrastructure\WloEngine.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WloEngine.Domain\WloEngine.Domain.csproj" />
+    <ProjectReference Include="..\..\src\WloEngine.Protocol\WloEngine.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
