@@ -1,0 +1,130 @@
+@using WloEngine.Application
+@using WloEngine.Domain
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Text.Json
+@inject WloEngine.Infrastructure.ResearchStore Store
+@inject ContentCatalog Catalog
+@inject GrowthDefaults Defaults
+@inject PcResearch Pc
+
+<nav data-enhance-nav="false">
+    <a href="/research/observations">觀測資料</a><a href="/research/pet-growth">寵物成長</a>
+    <a href="/research/experience">經驗曲線</a><a href="/research/comparison">能力模型</a>
+</nav>
+<main>
+<p>獨立研究庫 · 共 @all.Length 筆。僅使用匿名識別碼，請勿輸入帳號、密碼及私人憑證。研究結果不會發布到遊戲。</p>
+<div class="fields">
+@if(Page is "research" or "research/observations" or "research/comparison")
+{
+<label>資料類別<select @bind="kind" @bind:after="ChangeKind">
+<option value="PET">寵物</option><option value="CHARACTER">人物</option>
+@if(Page!="research/comparison"){<option value="LEVEL">經驗</option><option value="REBIRTH">轉換</option>}
+</select></label>
+}
+<label>版本<select @bind="version" @bind:after="Refresh"><option value="">全部版本</option>
+@foreach(var v in all.Where(x=>x.Kind==kind).Select(x=>x["GameVersion"]).Distinct()){<option>@v</option>}
+</select></label>
+<label>研究來源<select @bind="source" @bind:after="Refresh"><option value="">全部來源</option>
+@foreach(var s in all.Where(x=>x.Kind==kind).Select(x=>x["SourceId"]).Where(s=>s!="").Distinct()){<option>@s</option>}
+</select></label>
+<label>性質<select @bind="type" @bind:after="Refresh"><option value="">全部（分組）</option><option value="Real">實機</option><option value="Synthetic">合成</option><option value="Custom">自訂</option></select></label>
+<label>樣本搜尋<input @bind="sample" @bind:after="Refresh"/></label>
+</div>
+@if(Page is "research" or "research/observations")
+{
+<h2>觀測資料</h2>
+<p>選擇對應類別後上傳 UTF-8 CSV 或 JSON 陣列（最多 2 MiB）。必填 SampleId、GameVersion。空表可下載為樣板。</p>
+<InputFile OnChange="Upload" accept=".csv,.json"/>
+<details><summary>手動新增</summary>
+<p>依序填寫樣本、版本、個體與觀測時間或序號。自然裸裝成長填 Natural、Bare。實機填 Real，合成填 Synthetic。未知留空。</p>
+<div class="fields">
+@foreach(var k in ObservationFile.Headers[kind])
+{
+<label>@Field(k) @k<input name="@k" value="@manual.GetValueOrDefault(k)" @onchange="e=>{manual[k]=e.Value?.ToString()??string.Empty;pending=[];}"/></label>
+}
+<button @onclick="()=>Preview(JsonSerializer.Serialize(new[]{manual}),true)">預覽新增</button>
+</div></details>
+@if(pending.Length>0)
+{
+<h3>預覽 @pending.Length 筆（前十筆）</h3>
+@foreach(var x in pending.Take(10)){<p>@string.Join(" · ",x.Fields.Where(p=>p.Value!="").Select(p=>p.Key+"="+p.Value))</p>}
+<button @onclick="Commit">確認匯入</button>
+}
+<p role="status">@message</p>
+<a download="observations.csv" href="@Link(ObservationFile.Export(kind,Filtered,false))">下載 CSV</a>
+<a download="observations.json" href="@Link(ObservationFile.Export(kind,Filtered,true))">下載 JSON</a>
+@foreach(var x in Filtered.Take(100))
+{
+<details><summary>@x["SampleId"] · @x["GameVersion"] · @x["ObservationType"] · @x["InstanceId"]</summary>
+@string.Join(" · ",x.Fields.Where(p=>p.Value!="").Select(p=>p.Key+"="+p.Value))</details>
+}
+}
+@if(error!=""){<p class="error" role="alert">@error</p>}
+@if(Filtered.Length==0){<p>目前沒有符合條件的觀測資料。</p>}
+else if(Page=="research/pet-growth")
+{
+<h2>寵物成長</h2>
+<div class="fields">
+<label>自訂模擬參照<select @bind="template" @bind:after="Refresh"><option value="">不比較</option>
+@foreach(var t in templates){<option value="@t.Id">@t.Name</option>}</select></label>
+<label>曲線能力<select @bind="metric">@foreach(var k in PetGrowthAnalyzer.Codes){<option>@k</option>}</select></label>
+</div>
+<small>自訂模擬採種子 42，100 次，從模板起算最多 99 級。觀測占比並非遊戲原始權重。描述統計以個體每級增量（點／級）計算。</small>
+@foreach(var p in pets)
+{
+<h3>@p.Individuals 個體 · @p.Levels 次有效升級</h3>
+<small>來源 @Caption(p.Cohort)</small>
+@foreach(var w in p.Warnings){<p class="error">@w</p>}
+<table><thead><tr><th>能力</th><th>總點數</th><th>觀測占比</th><th>估計權重</th><th>設定權重</th><th>模擬占比</th><th>平均</th><th>中位</th><th>標準差</th><th>最小～最大</th><th>約 95% 信賴區間</th></tr></thead>
+<tbody>
+@foreach(var s in p.Statistics)
+{
+var found=weights.TryGetValue(s.Code,out var w);
+<tr><td>@s.Code</td><td>@s.Total</td><td>@if(s.ObservedDistribution!=null){<meter min="0" max="1" value="@s.ObservedDistribution"></meter>}@Percent(s.ObservedDistribution)</td>
+<td>@Percent(s.EstimatedGrowthWeight)</td><td>@Percent(w.ConfiguredGrowthWeight)</td><td>@Percent(found?w.Simulated:null)</td>
+<td>@Show(s.Mean)</td><td>@Show(s.Median)</td><td>@Show(s.Deviation)</td><td>@Show(s.Minimum)～@Show(s.Maximum)</td><td>@Show(s.Lower95)～@Show(s.Upper95)</td></tr>
+}
+</tbody></table>
+@foreach(var g in p.Intervals.GroupBy(x=>x.Instance))
+{
+var ids=g.SelectMany(x=>new[]{x.From,x.To}).ToHashSet();
+var points=Filtered.Where(x=>ids.Contains(x["SampleId"]) && x.Cohort==p.Cohort).OrderBy(x=>x.Number("Level")).Select(x=>(x.Number("Level")!.Value,x.Number("Current"+metric)!.Value)).ToArray();
+<ResearchChart Label="@($"{g.Key} · {metric} 觀測端點")" Points="points"/>
+@foreach(var i in g){<small>@i.From → @i.To · @i.Levels 級 · STR／CON／INT／WIS／AGI 增量 @string.Join("／",i.Delta) · 共 @i.Total 點 · @Show(i.PerLevel) 點／級</small>}
+}
+}
+}
+else if(Page=="research/experience")
+{
+<h2>經驗需求比較</h2>
+<div class="fields">
+<label>自訂曲線<select @bind="curve" @bind:after="Refresh">@foreach(var c in curves){<option value="@c.Id">@c.Name</option>}</select></label>
+<label>候選公式（留空使用曲線）<input @bind="expression" @bind:after="Refresh" placeholder="使用 LV"/></label>
+<button @onclick="Refresh">重新比較</button></div>
+@foreach(var e in experiences)
+{
+<small>來源 @Caption(e.Cohort)</small>
+<p>有效 @e.Count 筆 · 平均絕對誤差 @Show(e.MeanError) · 最大誤差 @Show(e.MaximumError) 經驗值</p>
+<ResearchChart Label="觀測需求" Unit="經驗值" Points='e.Results.Where(r=>r.Actual!=null && r.Row.Number("LevelBefore")!=null).OrderBy(r=>r.Row.Number("LevelBefore")).Select(r=>(r.Row.Number("LevelBefore")!.Value,r.Actual!.Value)).ToArray()'/>
+<table><thead><tr><th>樣本</th><th>等級</th><th>剩餘前後</th><th>獲得</th><th>累積</th><th>區間消耗</th><th>發點</th><th>預測</th><th>觀測</th><th>絕對誤差</th><th>相對誤差</th><th>狀態</th></tr></thead><tbody>
+@foreach(var r in e.Results)
+{
+var x=r.Row;
+<tr><td>@x["SampleId"]</td><td>@x["LevelBefore"] → @x["LevelAfter"]</td><td>@x["CurrentExpBefore"] → @x["CurrentExpAfter"]</td><td>@x["ExpGained"]</td><td>@x["CumulativeExp"]</td><td>@Show(r.IntervalTotal)</td><td>@Show(r.Award)</td><td>@Show(r.Predicted)</td><td>@Show(r.Actual)</td><td>@Show(r.Error)</td><td>@Percent((double?)r.Relative)</td><td>@r.Status @x["MaxRule"]</td></tr>
+}
+</tbody></table>
+}
+}
+else if(Page=="research/comparison")
+{
+<h2>裸裝模型比較</h2>
+<p>社群候選採 2007 年資料，HP 採 2023 年候選，樣本假說為 PC_RHODESTORY_SAMPLE_001。未扣除觀測中的額外加成。</p>
+<table><thead><tr><th>樣本</th><th>能力</th><th>觀測</th><th>社群</th><th>樣本假說</th><th>自訂</th><th>啟用</th></tr></thead><tbody>
+@foreach(var m in models)
+{
+<tr><td>@m.Sample<small>@m.Version · @m.ObservationType @m.Warning</small></td><td>@m.Code</td><td>@Show(m.Observed)</td><td>@Show(m.Community)</td><td>@Show(m.Hypothesis)</td><td>@string.Join("、",m.Custom.Select(p=>p.Key+" "+Show(p.Value)))</td><td>@Show(m.Active)</td></tr>
+}
+</tbody></table>
+}
+@if(report!=""){<a download="research.json" href="@report">匯出研究報告</a>}
+</main>
