@@ -38,3 +38,6 @@ appsettings.*.json
 *.[Ee][Mm][Gg]
 *.[Ee][Mm][Gg].*
 *.pc-evidence.json
+
+# 本機測試服資料與日誌
+.local/

@@ -42,6 +42,10 @@ dotnet run --project src/WloEngine.Server --urls http://127.0.0.1:5081
 
 Godot PC 客戶端位於 `client/WloEngine.Client.Godot/`，不加入解決方案，避免一般伺服器建置需要 Godot 匯出模板。架構決策見 [客戶端與伺服器架構](docs/modules/CLIENT_SERVER.md)。
 
+## 本機測試服
+
+一鍵啟動遊戲伺服器與管理後台：Windows 執行 `.\scripts\start-local.ps1`，Linux / macOS 執行 `bash scripts/start-local.sh`。詳見[本機測試服一鍵啟動](docs/LOCAL_SERVER.md)。
+
 ## 元素資料與匯入
 
 啟動時自動套用 EF Core 移轉。預設資料庫為後台工作目錄下的 `wlo.db`，可用 `ConnectionStrings__Game` 指定固定絕對路徑。首次沒有元素時載入 [四種初始元素](src/WloEngine.Admin/elements.json)。後續啟動不覆寫既有元素。
