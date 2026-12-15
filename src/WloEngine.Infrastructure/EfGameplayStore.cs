@@ -280,11 +280,12 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
         Guid accountId, CancellationToken cancellationToken)
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        // SQLite 不支援 DateTimeOffset 排序，先載入再於記憶體排序。
         var rows = await db.CharacterProfiles.AsNoTracking()
             .Where(x => x.AccountId == accountId)
-            .OrderBy(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
-        return rows.Select(r => new CharacterProfile(r.Id, r.AccountId, r.Name, r.CreatedAt))
+        return rows.OrderBy(r => r.CreatedAt)
+            .Select(r => new CharacterProfile(r.Id, r.AccountId, r.Name, r.CreatedAt))
             .ToArray();
     }
 
