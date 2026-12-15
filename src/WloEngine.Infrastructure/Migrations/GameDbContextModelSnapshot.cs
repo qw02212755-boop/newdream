@@ -47,6 +47,81 @@ namespace WloEngine.Infrastructure.Migrations
 
                     b.ToTable("Characters");
                 });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.AccountRow", b =>
+                {
+                    b.Property<System.Guid>("Id").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<string>("PasswordHash").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("Role").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("Username").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("Username").IsUnique();
+                    b.ToTable("Accounts");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.BattleRow", b =>
+                {
+                    b.Property<System.Guid>("Id").HasColumnType("TEXT");
+                    b.Property<string>("Json").IsRequired().HasColumnType("TEXT");
+                    b.Property<System.Guid?>("OwnerAccountId").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("UpdatedAt").HasColumnType("TEXT");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.ToTable("Battles");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.CharacterProfileRow", b =>
+                {
+                    b.Property<System.Guid>("Id").HasColumnType("TEXT");
+                    b.Property<System.Guid>("AccountId").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("AccountId");
+                    b.ToTable("CharacterProfiles");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.IdempotencyRow", b =>
+                {
+                    b.Property<System.Guid>("RequestId").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<string>("Operation").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("RequestId");
+                    b.ToTable("IdempotencyRecords");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.InventoryRow", b =>
+                {
+                    b.Property<System.Guid>("CharacterId").HasColumnType("TEXT");
+                    b.Property<string>("Json").IsRequired().HasColumnType("TEXT");
+                    b.Property<long>("Version").IsConcurrencyToken().HasColumnType("INTEGER");
+                    b.HasKey("CharacterId");
+                    b.ToTable("Inventories");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.QuestRow", b =>
+                {
+                    b.Property<System.Guid>("CharacterId").HasColumnType("TEXT");
+                    b.Property<string>("QuestId").HasColumnType("TEXT");
+                    b.Property<int>("Progress").HasColumnType("INTEGER");
+                    b.Property<string>("State").IsRequired().HasColumnType("TEXT");
+                    b.Property<long>("Version").HasColumnType("INTEGER");
+                    b.HasKey("CharacterId", "QuestId");
+                    b.ToTable("Quests");
+                });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.SessionRow", b =>
+                {
+                    b.Property<string>("TokenHash").HasColumnType("TEXT");
+                    b.Property<System.Guid>("AccountId").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<System.DateTimeOffset>("ExpiresAt").HasColumnType("TEXT");
+                    b.HasKey("TokenHash");
+                    b.HasIndex("AccountId");
+                    b.ToTable("Sessions");
+                });
+
 #pragma warning restore 612, 618
         }
     }

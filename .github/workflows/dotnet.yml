@@ -5,6 +5,10 @@ on:
     branches: [main, "feature/**"]
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -17,4 +21,18 @@ jobs:
       - name: Build
         run: dotnet build WloEngine.slnx
       - name: Test
-        run: dotnet test WloEngine.slnx --no-build
+        run: |
+          set -o pipefail
+          dotnet test WloEngine.slnx --no-build 2>&1 | tee test.log
+      - name: Report failure to PR
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo 'CI 失敗摘要：'
+            echo '```'
+            grep -E -A 8 'Failed |error |Error Message' test.log | head -120 || tail -80 test.log
+            echo '```'
+          } > failure.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file failure.md

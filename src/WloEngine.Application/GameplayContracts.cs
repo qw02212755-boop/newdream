@@ -29,7 +29,8 @@ public interface IQuestStore
 public interface IBattleSessionStore
 {
     Task<BattleSession?> LoadAsync(Guid battleId, CancellationToken cancellationToken = default);
-    Task SaveAsync(BattleSession session, long expectedVersion,
+    Task<Guid?> GetOwnerAsync(Guid battleId, CancellationToken cancellationToken = default);
+    Task SaveAsync(BattleSession session, long expectedVersion, Guid? ownerAccountId = null,
         CancellationToken cancellationToken = default);
 }
 
