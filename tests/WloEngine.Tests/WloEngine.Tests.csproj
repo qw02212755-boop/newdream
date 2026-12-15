@@ -13,6 +13,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="../../src/WloEngine.Admin/pc-research.json;../../src/WloEngine.Admin/stats.json;../../src/WloEngine.Admin/elements.json;../../data/definitions/growth.json" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/WloEngine.Admin/growth-seeds.json;../../src/WloEngine.Admin/pc-research.json;../../src/WloEngine.Admin/stats.json;../../src/WloEngine.Admin/elements.json;../../data/definitions/growth.json" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -29,6 +29,24 @@ namespace WloEngine.Infrastructure.Migrations
 
                     b.ToTable("Definitions");
                 });
+
+            modelBuilder.Entity("WloEngine.Infrastructure.OwnedCharacter", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Characters");
+                });
 #pragma warning restore 612, 618
         }
     }

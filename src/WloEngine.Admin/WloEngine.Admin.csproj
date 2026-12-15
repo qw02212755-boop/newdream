@@ -9,4 +9,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../data/definitions/growth.json" Link="growth.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
