@@ -1,5 +1,7 @@
 # WloEngine Godot PC 客戶端
 
+> 此處保留舊版自訂測試流程。Godot 開發已暫停，SignalR 測試結果不可用作原版 PC Client 相容證據。
+
 Godot .NET 客戶端骨架，目標平台為 Windows PC，鍵盤與滑鼠操作。
 
 ## 版本鎖定

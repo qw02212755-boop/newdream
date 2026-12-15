@@ -1,6 +1,6 @@
 # WloEngine
 
-以 C# 與 .NET 10 LTS 建立的 2D 回合制 MMORPG 框架。採用模組化單體架構，目前可啟動 Blazor 管理後台（需 Admin 登入），並已建立背包／任務／回合戰鬥、帳號驗證、EF Core 持久化、權威遊戲伺服器與 Godot PC 客戶端骨架；尚無完整可遊玩的內容。
+WloEngine 採 C# 與 .NET 10 LTS 模組化單體架構，主線為沿用《飄流幻境》原版 Windows PC Client。已建立角色成長、能力、公式、背包、裝備、技能試算、帳號驗證與 SQLite 持久化。尚未取得目標執行檔，原版協定及登入均未驗證。
 
 ## 開始開發
 
@@ -25,7 +25,7 @@ dotnet run --project src/WloEngine.Admin --urls http://127.0.0.1:5080
 dotnet run --project src/WloEngine.Server --urls http://127.0.0.1:5081
 ```
 
-首頁應顯示「WloEngine 管理後台」。以 Ctrl+C 停止。後台尚未加入驗證，僅供本機開發。
+管理後台需管理員登入。以上服務僅供本機測試，Ctrl+C 停止。
 
 ## 專案分工
 
@@ -36,11 +36,11 @@ dotnet run --project src/WloEngine.Server --urls http://127.0.0.1:5081
 | Application | 資料匯入、驗證、查詢與儲存介面 |
 | Infrastructure | EF Core 資料存取與 SQLite |
 | Admin | Blazor 伺服器端靜態轉譯及相依性註冊 |
-| Protocol | Godot 客戶端與權威伺服器之間的自訂協定 DTO 與版本 |
-| Server | ASP.NET Core SignalR 權威遊戲伺服器骨架 |
+| Protocol | 舊測試用戶端與 SignalR 的自訂訊息 |
+| Server | 本機測試 API、SignalR、PC 登入轉接介面及可選合成測試服務 |
 | Tests | xUnit 單元測試與 SQLite 記憶體整合測試 |
 
-Godot PC 客戶端位於 `client/WloEngine.Client.Godot/`，不加入解決方案，避免一般伺服器建置需要 Godot 匯出模板。架構決策見 [客戶端與伺服器架構](docs/modules/CLIENT_SERVER.md)。
+Godot 骨架保留於 `client/WloEngine.Client.Godot/`，已暫停開發。SignalR 只供自訂測試。原版相容進度、缺件與回環測試見[客戶端與伺服器架構](docs/modules/CLIENT_SERVER.md)。
 
 ## 本機測試服
 
