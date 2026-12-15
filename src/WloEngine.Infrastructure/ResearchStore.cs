@@ -4,7 +4,7 @@ using WloEngine.Application;
 
 namespace WloEngine.Infrastructure;
 
-public sealed class ResearchStore(string directory)
+public sealed partial class ResearchStore(string directory)
 {
     private SqliteConnection Open()
     {

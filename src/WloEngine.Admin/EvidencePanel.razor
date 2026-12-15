@@ -1,0 +1,160 @@
+@using WloEngine.Application
+@using WloEngine.Infrastructure
+@using System.Text.Json
+@using Microsoft.AspNetCore.Components.Forms
+@inject ResearchStore Store
+<nav data-enhance-nav="false"><a href="/research">返回研究中心</a></nav>
+<main>
+<h2>PC 檔案證據</h2>
+<p>原檔唯讀。研究庫會在本機保存原始位元組及解析結果。僅上傳有權研究的檔案，請勿填入私人資訊。</p>
+<div class="fields">
+<label>來源代碼<input @bind="sourceId"/></label>
+<label>取得來源<input @bind="origin"/></label>
+<label>版本<input @bind="version"/></label>
+<label>版本佐證（無則留空）<input @bind="basis"/></label>
+<label>合成測試<input type="checkbox" @bind="synthetic"/></label>
+<label>候選檔頭長度<input type="number" @bind="header"/></label>
+<label>候選紀錄長度（可空）<input type="number" @bind="width"/></label>
+<label>候選編碼<select @bind="encoding"><option>UTF-8</option><option>Big5</option><option>GBK</option></select></label>
+</div>
+<details><summary>有獨立證據的欄位配置（選填）</summary>
+<p>填寫綁定檔名與完整 SHA-256 的 JSON。配置優先於候選值。無配置只作分段假說或原始雜湊檢查。</p>
+<textarea rows="5" style="width:95%" @bind="layout" @bind:event="oninput"></textarea></details>
+<label>選取檔案並解析（最多 32 MiB）<InputFile OnChange="Upload" disabled="@busy"/></label>
+@if(busy){<p>解析中…</p>}
+<p role="alert" class="error">@error</p>
+</main>
+@if(sources.Length==0){<aside>尚無來源。未取得原檔前，所有遊戲資料線索均待重現。</aside>}
+else
+{
+<main>
+<h2>來源與備份</h2>
+<div class="fields">
+<label>目前來源<select @bind="left" @bind:after="Load">@foreach(var x in sources){<option value="@x.Key">@Name(x)</option>}</select></label>
+<label>比較來源<select @bind="right" @bind:after="ResetComparison"><option value="">選取另一份來源</option>
+@foreach(var x in sources.Where(x=>x.Key!=left)){<option value="@x.Key">@Name(x)</option>}</select></label>
+<button @onclick="Compare">比較檔案</button>
+</div>
+@if(report is {} r)
+{
+<p>@r.Source.FileName · @r.Size 位元組 · @r.Source.Origin · @r.Source.Version · @(r.Source.KnownVersion?r.Source.VersionEvidence:"版本未確認") · @r.ParserVersion</p>
+<small>SHA-256 @r.Sha256</small>
+<p>@Label(r.Status) · 檔頭 @r.HeaderSize · 分段 @(r.Width?.ToString()??"未知") · 未分段尾端 @r.Tail 位元組 · @r.Encoding</p>
+@if(comparison is {} c && other!=null)
+{
+<aside>
+<small>@other.Source.FileName · @other.Size 位元組 · SHA-256 @other.Sha256</small>
+<strong>@(c.SameHash?"完整雜湊相同":"完整雜湊不同")</strong> · 首個不同位移 @(c.FirstDifference?.ToString()??"無")
+<p>@(c.CanMatch?$"同版確認 ID 配對 {c.Pairs.Length} 筆":"不符合自動配對條件")</p>
+<p>相同文字候選（不推定相容） @string.Join("、",c.CandidateNames.Take(30))</p>
+@foreach(var pair in c.Pairs.Take(50)){<small>ID @pair.GameId · @pair.LeftIndex ↔ @pair.RightIndex · 紀錄內差異位移 @string.Join(",",pair.DifferentOffsets.Take(64))</small>}
+</aside>
+}
+<div class="fields">
+<label>證據狀態<select @bind="status" @bind:after="ResetPage"><option value="">全部</option>
+@foreach(var s in Enum.GetValues<Proof>()){<option value="@s">@Label(s)</option>}</select></label>
+<label>文字線索<input @bind="query" @bind:after="ResetPage"/></label>
+<label>實體索引<input type="number" @bind="index" @bind:after="ResetPage"/></label>
+<button @onclick="Export">準備匯出</button>
+@if(link!=""){<a href="@link" download="report.pc-evidence.json">下載研究 JSON</a>}
+</div>
+@if(r.Source.FileName.StartsWith("Talk.dat",StringComparison.OrdinalIgnoreCase))
+{
+    <p>待核的對話實體索引（假設每筆 292 位元組，起始偏移須另查）</p>
+    @foreach(var n in new[]{7535,7537,10876,10877,10933,10934})
+    {
+        <button @onclick="()=>Jump(n)">@n</button>
+    }
+}
+var filtered=Filter();
+<p>符合 @filtered.Length 筆 · 實體索引從零起算，不能代替遊戲 ID。文字候選僅顯示首個命中的線索。</p>
+<button disabled="@(page==0)" @onclick="()=>page--">上一頁</button>
+<button disabled="@((page+1)*25>=filtered.Length)" @onclick="()=>page++">下一頁</button>
+<table><thead><tr><th>索引</th><th>檔內位移／長度</th><th>遊戲 ID</th><th>狀態</th><th>文字及原始資料</th></tr></thead><tbody>
+@foreach(var row in filtered.Skip(page*25).Take(25))
+{
+<tr><td>@row.PhysicalIndex</td><td>@row.Offset ／ @row.Length</td><td>@row.GameId</td><td>@Label(row.Status)</td>
+<td>@row.Text <small>文字位移 @row.TextOffset</small><button @onclick="()=>Inspect(row)">檢視位元組</button></td></tr>
+}
+</tbody></table>
+@if(selected is {} selection)
+{
+    <h3>原始位元組 · 檔內十進位偏移</h3>
+    <button disabled="@(start==0)" @onclick="()=>start-=256">前一段</button>
+    <button disabled="@(start+256>=selection.Length)" @onclick="()=>start+=256">後一段</button>
+    <pre>@Hex(selection)</pre>
+}
+}
+</main>
+}
+@code{
+    EvidenceIndex[] sources=[];
+    EvidenceReport? report,other;
+    FileComparison? comparison;
+    byte[] raw=[];
+    string sourceId="",origin="",version="UNKNOWN",basis="",encoding="UTF-8",layout="",left="",right="",error="",query="",status="",link="";
+    int header,page;
+    int? width,index;
+    bool synthetic,busy;
+    static string Label(Proof s)=>s switch{
+        Proof.FileTextConfirmed=>"檔案文字已確認",Proof.FieldConfirmed=>"欄位已確認",Proof.EventReferenceConfirmed=>"事件引用已確認",
+        Proof.RuntimeVerified=>"實機已驗證",Proof.Hypothesis=>"假說",Proof.Conflict=>"衝突",_=>"未知"};
+    static string Name(EvidenceIndex x)=>$"{(x.Source.Synthetic?"合成":"樣本")} · {x.Source.SourceId} · {x.Source.FileName} · {x.Key[..8]}";
+    protected override void OnInitialized()
+    {
+        sources=Store.EvidenceSources();
+        if(sources.Length>0){left=sources[0].Key;Load();}
+    }
+    EvidenceRow? selected;
+    int start;
+    void Inspect(EvidenceRow row){selected=row;start=0;}
+    string Hex(EvidenceRow row)
+    {
+        var lines=new System.Text.StringBuilder();
+        for(int i=start;i<Math.Min(row.Length,start+256);i+=16)
+            lines.AppendLine($"{row.Offset+i,10}  {Convert.ToHexString(raw,row.Offset+i,Math.Min(16,row.Length-i))}");
+        return lines.ToString();
+    }
+    void Jump(int n){query=status="";index=n;ResetPage();}
+    void ResetPage(){page=0;link="";selected=null;}
+    void ResetComparison(){comparison=null;other=null;link="";}
+    void Load()
+    {
+        ResetComparison();ResetPage();right=query=status=error="";index=null;
+        report=null;
+        try{(report,raw)=Store.Evidence(left);}catch(Exception e){error=e.Message;}
+    }
+    async Task Upload(InputFileChangeEventArgs args)
+    {
+        error="";busy=true;
+        try
+        {
+            var file=args.File;
+            var source=new PcSource(file.Name,sourceId,origin,version,basis,synthetic);
+            var schema=string.IsNullOrWhiteSpace(layout)?null:JsonSerializer.Deserialize<PcLayout>(layout)??throw new InvalidDataException("空白配置。");
+            using var stream=file.OpenReadStream(PcEvidence.MaxSize);
+            var bytes=new byte[file.Size];
+            var options=(header,width,encoding);
+            await stream.ReadExactlyAsync(bytes);
+            var saved=await Task.Run(()=>Store.InspectUpload(bytes,source,schema,options.header,options.width,options.encoding));
+            sources=Store.EvidenceSources();left=saved.Key;Load();
+        }
+        catch(Exception e){error=e.Message;}
+        finally{busy=false;}
+    }
+    void Compare()
+    {
+        ResetComparison();error="";
+        if(right==""||report==null){error="請選擇另一份來源。";return;}
+        try{var b=Store.Evidence(right);other=b.Report;comparison=PcEvidence.Compare(report,raw,other,b.Bytes);}
+        catch(Exception e){error=e.Message;}
+    }
+    EvidenceRow[] Filter()=>report!.Rows.Where(x=>(status==""||x.Status.ToString()==status) &&
+        (index==null || x.PhysicalIndex==index) && (query=="" || x.Text?.Contains(query,StringComparison.OrdinalIgnoreCase)==true)).ToArray();
+    void Export()
+    {
+        var data=new {Report=report! with {Rows=Filter()},Other=other==null?null:new {other.Source,other.Sha256,other.Size,other.ParserVersion,other.Layout,other.HeaderSize,other.Width,other.Status},Comparison=comparison};
+        link="data:application/json;base64,"+Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(data,
+            new JsonSerializerOptions {Converters={new System.Text.Json.Serialization.JsonStringEnumConverter()}}));
+    }
+}
