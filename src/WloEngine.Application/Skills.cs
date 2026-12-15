@@ -13,10 +13,11 @@ public sealed partial class ContentCatalog
         updated.Validate();
         var skills = all.OfType<SkillTemplate>().ToArray();
         if (skills.Any(x => x.Id != input.Id && x.Code == input.Code)) throw new InvalidDataException("技能代碼重複。");
-        if (input.Origin is { OriginalId: not null } origin && skills.Any(s => s.Id != input.Id && s.Origin is { } other && other.Version == origin.Version &&
+        var previous = skills.SelectMany(s => s.History.Append(s)).ToArray();
+        if (input.Origin is { OriginalId: not null } origin && previous.Any(s => s.Id != input.Id && s.Origin is { } other && other.Version == origin.Version &&
             other.Sha256.Equals(origin.Sha256, StringComparison.OrdinalIgnoreCase) && other.OriginalId == origin.OriginalId))
             throw new InvalidDataException("技能來源對照重複。");
-        var versions = skills.SelectMany(s => s.History.Append(s)).Append(updated);
+        var versions = previous.Append(updated);
         foreach (var group in versions.SelectMany(s => s.Effects).Select(x => x.Formula).OfType<FormulaDefinition>().GroupBy(f => (f.Id, f.Version)))
             if (group.Select(f => JsonSerializer.Serialize(f)).Distinct().Count() > 1)
                 throw new InvalidDataException("同一公式版本不可改寫，請提升公式版本。");

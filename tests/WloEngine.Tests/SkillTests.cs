@@ -201,4 +201,21 @@ public class SkillTests : IDbContextFactory<GameDbContext>, IDisposable
         Assert.Equal(1, db.Scene(s.Id).Result.Scene.Revision);
         Assert.Equal(27, db.Scene(s.Id).Result.Scene.Units[0].Sp);
     }
+
+    [Fact]
+    public async Task ArchivedSourceCannotBeReassigned()
+    {
+        using var db = CreateDbContext();
+        db.Database.Migrate();
+        var catalog = new ContentCatalog(new SqliteContentStore(this));
+        var origin = new ItemOrigin("Synthetic", new string('a', 64), "7");
+        var first = Scene().Skill.Template;
+        await catalog.SaveSkillAsync(first with { Origin = origin }, null);
+        await catalog.SaveSkillAsync(first, 1);
+        var other = Scene(1).Skill.Template;
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            catalog.SaveSkillAsync(other with { Origin = origin }, null));
+        await catalog.SaveSkillAsync(other with { Origin = origin with { OriginalId = null } }, null);
+        Assert.Equal(2, (await catalog.SkillsAsync()).Length);
+    }
 }
