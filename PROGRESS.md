@@ -1,5 +1,11 @@
 # 開發進度
 
+## Phase 1.5.1a PC 檔案證據
+
+[整合檢查](docs/research/PC_INTEGRATION_CHECK.md)已核對 182 項測試與後台隔離。原始檔及實機玩法尚未驗證。
+
+新增[唯讀解析與研究檢視](docs/research/PC_DATA_EVIDENCE.md)。僅完成合成測試，[原檔與事件證據](docs/research/PC_EVIDENCE_REGISTER.md)仍缺。
+
 ## Phase 1.5.1 主角入職
 
 已建立六大職業、入職交易、規則快照、技能任務資格及四個後台頁面。正式入職等待任務、神官、卸裝與背包服務。[研究紀錄](docs/research/PC_CLASS_CHANGE.md)仍須核對原文、餘額及披風數值。下一階段研究人寵死亡、復活及轉生。
