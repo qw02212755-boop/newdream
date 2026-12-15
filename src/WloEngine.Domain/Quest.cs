@@ -105,6 +105,13 @@ public sealed class QuestProgress
         Version++;
     }
 
+    /// <summary>由持久化快照還原。只供儲存層使用，不繞過正式狀態轉換。</summary>
+    public static QuestProgress Restore(string questId, QuestState state, int progress, long version)
+    {
+        if (progress < 0 || version < 0) throw new InvalidDataException("任務快照進度或版本無效。");
+        return new QuestProgress(questId) { State = state, Progress = progress, Version = version };
+    }
+
     private void CheckDefinition(QuestDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -132,4 +139,15 @@ public sealed class QuestBook
 
     public QuestProgress? Find(string questId) =>
         _quests.TryGetValue(questId, out var progress) ? progress : null;
+
+    public static QuestBook Restore(IEnumerable<QuestProgress> quests)
+    {
+        var book = new QuestBook();
+        foreach (var quest in quests)
+        {
+            if (!book._quests.TryAdd(quest.QuestId, quest))
+                throw new InvalidDataException("任務快照含重複任務。");
+        }
+        return book;
+    }
 }

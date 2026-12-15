@@ -1,6 +1,6 @@
 # WloEngine
 
-以 C# 與 .NET 10 LTS 建立的 2D 回合制 MMORPG 框架。採用模組化單體架構，目前可啟動 Blazor 管理首頁，並已建立背包／任務／回合戰鬥 Domain、權威遊戲伺服器與 Godot PC 客戶端骨架；尚無完整可遊玩的內容。
+以 C# 與 .NET 10 LTS 建立的 2D 回合制 MMORPG 框架。採用模組化單體架構，目前可啟動 Blazor 管理後台（需 Admin 登入），並已建立背包／任務／回合戰鬥、帳號驗證、EF Core 持久化、權威遊戲伺服器與 Godot PC 客戶端骨架；尚無完整可遊玩的內容。
 
 ## 開始開發
 
@@ -53,4 +53,4 @@ Godot PC 客戶端位於 `client/WloEngine.Client.Godot/`，不加入解決方�
 3. 選填 references 為 ID 陣列，可引用同批或既有定義。externalIds 為外部版本 version 和外部識別碼 id 的字串配對陣列，每組配對在同類型內唯一。sample-v1 僅為範例。
 4. 選擇檔案後匯入。相同 ID 的整筆資料會被取代，包含版本（允許降版），省略的選填陣列會清空。未列出的 ID 保持原樣。格式、引用、對照或寫入失敗時整批回滾。
 
-後台目前僅適用可信任的本機開發環境。資料集會完整載入記憶體進行驗證與查詢，擴展至大型資料集前應先量測並規劃索引。
+管理後台要求 Admin 角色登入並保留本機 loopback 限制；管理員帳號以 `Admin__Username` / `Admin__Password` 環境設定建立，詳見[持久化與帳號驗證](docs/modules/PERSISTENCE_AUTH.md)。資料集會完整載入記憶體進行驗證與查詢，擴展至大型資料集前應先量測並規劃索引。

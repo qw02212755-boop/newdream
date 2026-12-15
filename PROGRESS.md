@@ -4,7 +4,11 @@
 
 已建立背包／裝備、任務、回合戰鬥 Domain 規則與測試，新增 `WloEngine.Protocol` 自訂協定、`WloEngine.Server` ASP.NET Core SignalR 權威伺服器骨架，以及 Godot .NET PC 客戶端骨架。外部來源與授權判斷登錄於 [GitHub 與官方文件參考來源](docs/research/GITHUB_REFERENCES.md)。
 
-尚未完成：帳號驗證與後台權限、背包／任務／戰鬥持久化、正式入職銜接、地圖同步與可玩垂直切片。伺服器 Hub 目前不接受會改變正式資料的操作。
+尚未完成：正式入職銜接、地圖同步與可玩垂直切片。
+
+## 持久化與帳號驗證
+
+已接上 EF Core / SQLite 持久化：帳號、工作階段、角色、背包、任務、戰鬥與冪等紀錄。密碼以 PBKDF2 雜湊、工作階段權杖只保存雜湊；GameHub 與角色／背包／戰鬥端點要求登入並檢查所有權；管理後台要求 Admin 角色登入。詳見 [持久化與帳號驗證](docs/modules/PERSISTENCE_AUTH.md)。
 
 ## Phase 1.5.2 人寵沙盒
 已補驗發獎交易回滾與重啟後防重領。

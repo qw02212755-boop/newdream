@@ -62,6 +62,29 @@ public sealed record BattleEvent(
 
 public sealed record BattleReward(long Experience, long Currency, string? ItemId, int ItemQuantity);
 
+/// <summary>戰鬥單位的持久化狀態。</summary>
+public sealed record BattleUnitState(BattleUnitSnapshot Snapshot, int Hp, bool Defending);
+
+/// <summary>
+/// 戰鬥工作階段完整快照，含隨機子串流與待結算指令，
+/// 伺服器重啟後可還原並繼續同一場戰鬥。
+/// </summary>
+public sealed record BattleSessionSnapshot(
+    Guid Id,
+    int Seed,
+    int Round,
+    long Version,
+    bool IsFinished,
+    BattleSide? Winner,
+    bool Escaped,
+    bool RewardClaimed,
+    BattleUnitState[] Units,
+    BattleEvent[] Events,
+    BattleCommand[] Pending,
+    Guid[] SeenRequests,
+    Dictionary<string, ulong> RandomStreams,
+    long Sequence);
+
 /// <summary>
 /// 回合戰鬥聚合根：收集指令、依速度排序、逐筆結算並產生不可變事件。
 /// 相同初始快照、指令、規則與種子必須產生相同事件序列與快照雜湊。
@@ -188,6 +211,40 @@ public sealed class BattleSession
         RewardClaimed = true;
         Version++;
         return true;
+    }
+
+    public BattleSessionSnapshot SnapshotState() => new(
+        Id, Seed, Round, Version, IsFinished, Winner, Escaped, RewardClaimed,
+        _units.Values.Select(u => new BattleUnitState(u.Snapshot, u.Hp, u.Defending)).ToArray(),
+        _events.ToArray(),
+        _pending.Values.ToArray(),
+        _seenRequests.ToArray(),
+        new Dictionary<string, ulong>(_randomStreams, StringComparer.Ordinal),
+        _sequence);
+
+    public static BattleSession Restore(BattleSessionSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        // 已結束戰鬥可能有一方全滅，先以存活狀態建立再還原實際生命值。
+        var session = new BattleSession(snapshot.Id, snapshot.Seed,
+            snapshot.Units.Select(u => u.Snapshot with { Hp = Math.Max(1, u.Hp) }));
+        foreach (var state in snapshot.Units)
+        {
+            session._units[state.Snapshot.Id].Hp = state.Hp;
+            session._units[state.Snapshot.Id].Defending = state.Defending;
+        }
+        session.Round = snapshot.Round;
+        session.Version = snapshot.Version;
+        session.IsFinished = snapshot.IsFinished;
+        session.Winner = snapshot.Winner;
+        session.Escaped = snapshot.Escaped;
+        session.RewardClaimed = snapshot.RewardClaimed;
+        session._events.AddRange(snapshot.Events);
+        foreach (var command in snapshot.Pending) session._pending[command.UnitId] = command;
+        foreach (var request in snapshot.SeenRequests) session._seenRequests.Add(request);
+        foreach (var (stream, state) in snapshot.RandomStreams) session._randomStreams[stream] = state;
+        session._sequence = snapshot.Sequence;
+        return session;
     }
 
     public string SnapshotHash()
