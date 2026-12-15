@@ -69,9 +69,12 @@ public class ItemTests : IDbContextFactory<GameDbContext>, IDisposable
         Assert.Equal(15m, stats.Evaluate("STR"));
         Assert.Equal(10, a.Value(0));
         a.ChangeBag(Op(卸下));
-        a.Bag.Attach(stats);
         Assert.Equal(10m, stats.Evaluate("STR"));
         Assert.Equal(10m, (await catalog.CharacterStatsAsync(a, null, null)).Evaluate("STR"));
+        a.ChangeBag(Op(穿戴));
+        Assert.Equal(15m, stats.Evaluate("STR"));
+        a.Bag.Unequip("頭");
+        Assert.Equal(10m, stats.Evaluate("STR"));
     }
     [Fact]
     public async Task ConcurrentConsumeAndRetry()
