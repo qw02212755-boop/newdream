@@ -6,6 +6,7 @@
 3. **Phase 1.2 能力值管理**（已完成）[動態定義、固定加成與試算](docs/modules/STAT_SYSTEM.md)。
 4. **Phase 1.3 公式系統**（已完成）[受限解析、版本管理、試算與研究隔離](docs/modules/FORMULA_ENGINE.md)。
 5. **Phase 1.4 人物與寵物成長**（已完成）[人物與等級](docs/modules/CHARACTER_GROWTH.md)、[寵物與模擬](docs/modules/PET_GROWTH.md)。
+   - **Phase 1.4.1 PC 公式校準**（已完成）[跨來源比對與觀測匯出](docs/research/PC_FORMULA_SAMPLE_001.md)。待複驗非地系 MDEF、HP 運算順序與 SP 欄位。
 6. **Phase 1.5 轉職與轉生**（待開發）設計階段切換、能力保留、經驗處理及防止重複發點的規則。
 7. **回合模組**（待開發）建立可重現的回合順序、行動驗證與結算測試。
 8. **世界與連線**（待規劃）設計地圖、角色持久化、多人同步與後台權限。

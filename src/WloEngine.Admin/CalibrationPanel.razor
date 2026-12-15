@@ -1,0 +1,109 @@
+@using WloEngine.Application
+@using Microsoft.AspNetCore.Components
+@inject PcResearch Pc
+
+<h2>PC 研究交叉比對 · @Element</h2>
+<p>沿用上方試算輸入，忽略裝備、被動與狀態。外部紀錄未核驗原檔，所有預測均為數學試算。</p>
+<div class="fields">
+    <label>研究來源<select aria-label="研究來源" @bind="source">
+        <option value="@PcCalibration.Sample">RhodeStory 樣本 001 假說</option>
+        <option value="TW01">2007 社群整理</option>
+        <option value="TW02">2010 風系係數對照</option>
+        <option value="TW03">2023 生命值候選</option>
+        <option value="WloEngine">現有 WloEngine 候選</option>
+    </select></label>
+    <label>預測取整<select aria-label="預測取整" @bind="mode">
+        <option value="Raw">依算式原值</option><option value="Away">半點遠離零</option>
+        <option value="Even">半點取偶</option><option value="Floor">向下</option><option value="Ceil">向上</option>
+    </select></label>
+</div>
+<p>2010 年只比對風系等級係數，其餘沿用 2007 假說。2023 年 HP 算式本身已取整。空白代表無資料或不適用。</p>
+@{
+    var model = new PcCalibration(Pc);
+    var values = new Dictionary<string, decimal>(Bases);
+    foreach (var pair in Inputs) values[pair.Key] = pair.Value;
+}
+<table>
+    <thead><tr><th>能力</th><th>樣本能力係數</th><th>等級與額外項</th><th>第三項（未知）</th><th>所選等級係數</th><th>現有等級係數</th></tr></thead>
+    <tbody>
+        @foreach (var (code, group) in PcCalibration.Groups)
+        {
+            <tr><td>@(code)</td><td>@group.Input × @group.Factor</td>
+                <td>@group.Level · @group.Element 系 +@group.Extra</td><td>@group.Unknown</td>
+                <td>@model.Coefficient(source, code, Element)</td><td>@model.Coefficient("WloEngine", code, Element)</td></tr>
+        }
+    </tbody>
+</table>
+<p>HP 候選數字 2.0、0.35、2.0、1.0、180，順序與用途待確認。SP 僅記錄 3.2、0.3、2.0、3.0、94，不推算。</p>
+<p>水、火、風的 MDEF 等級係數有衝突。社群表為 2.2，樣本假說及現有候選為 2.0。</p>
+<div class="fields">
+    <label>觀測編號<input @bind="sampleId" /></label>
+    <label>實測遊戲版本<input @bind="version" /></label>
+    <label>溫泉 SP<input type="number" step="any" @bind="springSp" /></label>
+    <label>證據連結或說明<input @bind="evidence" /></label>
+</div>
+<p>下表誤差為實測減去所選預測。手動輸入不會認定已通過實機驗證。改變試算條件後，請重新輸入觀測值。</p>
+@if (values["LV"] is < 1 or > 10000 || values.Values.Any(n => n is < -1000000000 or > 1000000000))
+{
+    <p class="error">請將等級調整至 1 至 10000，且各輸入絕對值不超過十億。</p>
+}
+else
+{
+<table class="numbers">
+    <thead><tr><th>能力</th><th>現有候選</th><th>所選原值</th><th>半點遠離零 / 取偶</th><th>預測</th><th>實測</th><th>誤差</th><th>交叉狀態</th></tr></thead>
+    <tbody>
+    @foreach (var code in PcCalibration.Codes)
+    {
+        var raw = model.Predict(source, code, Element, values);
+        var prediction = PcCalibration.Round(raw, mode);
+        <tr>
+            <td>@(code)</td><td>@Show(model.Predict("WloEngine", code, Element, values))</td><td>@Show(raw)</td>
+            <td>@if (raw != null) { <span>@PcCalibration.Round(raw, "Away") / @PcCalibration.Round(raw, "Even")</span> }</td>
+            <td>@Show(prediction)</td>
+            <td><input type="number" step="any" aria-label="@($"實測 {code}")" @bind="observed[code]" @bind:event="oninput" /></td>
+            <td>@Show(Invalid ? null : observed[code] - prediction)</td>
+            <td>@(PcCalibration.Status(source, code, Element) switch {
+                "CoefficientMatched" => "係數吻合", "PartialMatch" => "部分吻合", "Conflict" => "衝突", _ => "未知" })</td>
+        </tr>
+    }
+    </tbody>
+</table>
+@if (Invalid) { <p class="error">實測值須介於 0 至一兆。</p> }
+else
+{
+<p><a download="pc-observations.csv" href="@Download(model, values)">匯出驗證 CSV</a>
+<button @onclick="Clear">清除觀測</button></p>
+
+}
+}
+@code {
+    private static string? Show(decimal? value) => value?.ToString("G29", System.Globalization.CultureInfo.InvariantCulture);
+    private bool Invalid => observed.Values.Any(n => n is < 0 or > 1000000000000);
+    [Parameter] public string Element { get; set; } = "";
+    [Parameter] public Dictionary<string, decimal> Inputs { get; set; } = [];
+    [Parameter] public Dictionary<string, decimal> Bases { get; set; } = [];
+    private string source = PcCalibration.Sample, mode = "Raw", sampleId = "", version = "", evidence = "";
+    private decimal? springSp;
+    private readonly Dictionary<string, decimal?> observed = PcCalibration.Codes.ToDictionary(k => k, _ => (decimal?)null);
+    private string previous = "";
+
+    protected override void OnParametersSet()
+    {
+        var state = Element + "|" + string.Join("|", Inputs.Values.Concat(Bases.Values));
+        if (previous != state) Clear();
+        previous = state;
+    }
+
+    private void Clear()
+    {
+        foreach (var key in PcCalibration.Codes) observed[key] = null;
+        sampleId = version = evidence = "";
+        springSp = null;
+    }
+
+    private string Download(PcCalibration model, Dictionary<string, decimal> values)
+    {
+        var csv = model.Csv(source, Element, values, observed, mode, sampleId, version, springSp, evidence);
+        return "data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("\uFEFF" + csv));
+    }
+}
