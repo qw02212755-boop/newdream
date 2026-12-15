@@ -87,3 +87,38 @@ public sealed record QuestProgressMessage(
     long Version);
 
 public sealed record GameError(GameErrorCode Code, string Message, Guid? RequestId = null);
+
+/// <summary>進入世界：選角後取得權威座標與進行中戰鬥，重連據此恢復。</summary>
+public sealed record EnterWorldRequest(int ProtocolVersion, Guid RequestId, Guid CharacterId);
+
+public sealed record WorldSnapshot(
+    Guid CharacterId,
+    string CharacterName,
+    string MapId,
+    float X,
+    float Y,
+    int Level,
+    long Experience,
+    long Currency,
+    Guid? ActiveBattleId);
+
+public sealed record EncounterRequest(int ProtocolVersion, Guid RequestId, Guid CharacterId);
+
+public sealed record BattleStartedMessage(
+    Guid BattleId,
+    Guid CharacterId,
+    string EnemyName,
+    int EnemyHp,
+    int HeroHp,
+    bool Resumed);
+
+/// <summary>戰鬥結算回傳：事件序列加上獎勵結果。獎勵只發放一次，重連不會重複入包。</summary>
+public sealed record BattleResultMessage(
+    BattleEventMessage[] Events,
+    bool IsFinished,
+    string? Winner,
+    long ExperienceGained,
+    long CurrencyGained,
+    string? ItemId,
+    int ItemQuantity,
+    bool RewardClaimed);

@@ -64,6 +64,7 @@ namespace WloEngine.Infrastructure.Migrations
                 {
                     b.Property<System.Guid>("Id").HasColumnType("TEXT");
                     b.Property<string>("Json").IsRequired().HasColumnType("TEXT");
+                    b.Property<System.Guid?>("CharacterId").HasColumnType("TEXT");
                     b.Property<System.Guid?>("OwnerAccountId").HasColumnType("TEXT");
                     b.Property<System.DateTimeOffset>("UpdatedAt").HasColumnType("TEXT");
                     b.Property<long>("Version").IsConcurrencyToken().HasColumnType("INTEGER");
@@ -75,8 +76,15 @@ namespace WloEngine.Infrastructure.Migrations
                 {
                     b.Property<System.Guid>("Id").HasColumnType("TEXT");
                     b.Property<System.Guid>("AccountId").HasColumnType("TEXT");
+                    b.Property<System.Guid?>("ActiveBattleId").HasColumnType("TEXT");
                     b.Property<System.DateTimeOffset>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<long>("Currency").HasColumnType("INTEGER");
+                    b.Property<long>("Experience").HasColumnType("INTEGER");
+                    b.Property<int>("Level").HasColumnType("INTEGER");
+                    b.Property<string>("MapId").IsRequired().HasColumnType("TEXT");
                     b.Property<string>("Name").IsRequired().HasColumnType("TEXT");
+                    b.Property<float>("X").HasColumnType("REAL");
+                    b.Property<float>("Y").HasColumnType("REAL");
                     b.HasKey("Id");
                     b.HasIndex("AccountId");
                     b.ToTable("CharacterProfiles");

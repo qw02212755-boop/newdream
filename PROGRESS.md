@@ -4,7 +4,11 @@
 
 已建立背包／裝備、任務、回合戰鬥 Domain 規則與測試，新增 `WloEngine.Protocol` 自訂協定、`WloEngine.Server` ASP.NET Core SignalR 權威伺服器骨架，以及 Godot .NET PC 客戶端骨架。外部來源與授權判斷登錄於 [GitHub 與官方文件參考來源](docs/research/GITHUB_REFERENCES.md)。
 
-尚未完成：正式入職銜接、地圖同步與可玩垂直切片。
+尚未完成：正式入職銜接與正式地圖同步（固定 tick、碰撞、興趣範圍）。
+
+## 可玩垂直切片
+
+登入 → 選角 → 測試地圖權威移動 → 遇敵 → 回合戰鬥 → 獎勵入包 → 斷線重連恢復已接通，Godot 客戶端可操作（WASD 移動、E 遇敵、空白鍵攻擊）。詳見 [可玩垂直切片](docs/modules/VERTICAL_SLICE.md)。
 
 ## 持久化與帳號驗證
 

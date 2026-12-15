@@ -116,8 +116,17 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
         return row?.OwnerAccountId;
     }
 
+    async Task<Guid?> IBattleSessionStore.GetCharacterAsync(Guid battleId,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        var row = await db.Battles.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == battleId, cancellationToken);
+        return row?.CharacterId;
+    }
+
     async Task IBattleSessionStore.SaveAsync(BattleSession session, long expectedVersion,
-        Guid? ownerAccountId, CancellationToken cancellationToken)
+        Guid? ownerAccountId, Guid? characterId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
@@ -129,6 +138,7 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
             {
                 Id = session.Id,
                 OwnerAccountId = ownerAccountId,
+                CharacterId = characterId,
                 Version = session.Version,
                 Json = json,
                 UpdatedAt = DateTimeOffset.UtcNow
@@ -142,6 +152,7 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
             row.Json = json;
             row.UpdatedAt = DateTimeOffset.UtcNow;
             if (ownerAccountId != null) row.OwnerAccountId = ownerAccountId;
+            if (characterId != null) row.CharacterId = characterId;
         }
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -284,9 +295,7 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
         var rows = await db.CharacterProfiles.AsNoTracking()
             .Where(x => x.AccountId == accountId)
             .ToListAsync(cancellationToken);
-        return rows.OrderBy(r => r.CreatedAt)
-            .Select(r => new CharacterProfile(r.Id, r.AccountId, r.Name, r.CreatedAt))
-            .ToArray();
+        return rows.OrderBy(r => r.CreatedAt).Select(ToProfile).ToArray();
     }
 
     async Task<CharacterProfile?> ICharacterProfileStore.FindAsync(Guid characterId,
@@ -295,9 +304,29 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var row = await db.CharacterProfiles.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == characterId, cancellationToken);
-        return row == null ? null
-            : new CharacterProfile(row.Id, row.AccountId, row.Name, row.CreatedAt);
+        return row == null ? null : ToProfile(row);
     }
+
+    async Task ICharacterProfileStore.SaveStateAsync(CharacterProfile profile,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        var row = await db.CharacterProfiles.SingleOrDefaultAsync(
+            x => x.Id == profile.Id, cancellationToken)
+            ?? throw new InvalidOperationException("角色不存在。");
+        row.MapId = profile.MapId;
+        row.X = profile.X;
+        row.Y = profile.Y;
+        row.Level = profile.Level;
+        row.Experience = profile.Experience;
+        row.Currency = profile.Currency;
+        row.ActiveBattleId = profile.ActiveBattleId;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static CharacterProfile ToProfile(CharacterProfileRow row) => new(
+        row.Id, row.AccountId, row.Name, row.CreatedAt, row.MapId, row.X, row.Y,
+        row.Level, row.Experience, row.Currency, row.ActiveBattleId);
 }
 
 public static class GameplayPersistenceExtensions
