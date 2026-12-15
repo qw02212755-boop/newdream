@@ -92,3 +92,5 @@
 
 - 建立[相容性原則](docs/research/PC_DATA_COMPATIBILITY.md)、資料字典、13 × 13 版本矩陣、驗證計畫及四份空白觀測樣板。
 - RS02 僅登錄外部提供的檔案長度及表名。尚缺可辨識的發布版本、欄位證據與可重現的實機紀錄。未判定跨版本相容。
+
+本機測試服可一鍵啟動（`scripts/start-local.ps1` / `scripts/start-local.sh`），含示範帳號與 Godot 客戶端連線說明。
