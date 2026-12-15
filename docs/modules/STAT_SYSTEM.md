@@ -39,4 +39,4 @@
 
 AddBonus 以能力 ID 和來源識別碼去重，重複回傳 false。RemoveBonus 移除單一能力的指定來源，RemoveSource 移除該來源在所有能力的加成。未知或停用代碼拋出 KeyNotFoundException。
 
-IStatFormula 與 IStatEffect 預留後續擴充。百分比及倍率目前只作數值單位，不自動乘算。[研究公式](../research/PC_FORMULAS.md)尚未驗證，未接入引擎。衍生值缺少計算依據時回傳 null，畫面顯示「尚未設定公式」，加成也不會使其變成已知結果。
+IStatFormula 已串接[自訂公式引擎](FORMULA_ENGINE.md)，IStatEffect 預留後續擴充。百分比及倍率目前只作數值單位，不自動乘算。[研究公式](../research/PC_FORMULAS.md)尚未驗證，未接入引擎。衍生值缺少計算依據時回傳 null，畫面顯示「尚未設定公式」，加成也不會使其變成已知結果。

@@ -13,6 +13,9 @@ builder.Services.AddDbContextFactory<GameDbContext>(options =>
 
 builder.Services.AddScoped<IContentStore, SqliteContentStore>();
 builder.Services.AddScoped<ContentCatalog>();
+builder.Services.AddSingleton(System.Text.Json.JsonSerializer.Deserialize<PcResearch>(
+    File.ReadAllText(Path.Combine(builder.Environment.ContentRootPath, "pc-research.json")),
+    System.Text.Json.JsonSerializerOptions.Web)!);
 
 var app = builder.Build();
 app.Use(async (context, next) =>
@@ -27,6 +30,9 @@ app.Use(async (context, next) =>
 app.MapStaticAssets();
 app.UseAntiforgery();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+app.MapGet("/formulas.json", async (ContentCatalog catalog) =>
+    Results.File(System.Text.Encoding.UTF8.GetBytes(await catalog.ExportFormulasAsync()),
+        "application/json", "formulas.json"));
 app.MapGet("/stats.json", async (ContentCatalog catalog) =>
     Results.File(System.Text.Encoding.UTF8.GetBytes(await catalog.ExportStatsAsync()),
         "application/json", "stats.json"));

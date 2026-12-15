@@ -13,7 +13,11 @@
         <p>僅試算固定加成，不儲存輸入。百分比使用百分點，倍率使用倍數。</p>
         @if (selected.IsDerived)
         {
-            <output>尚未設定公式</output>
+            @if (targets.Contains(selected.Id))
+            {
+                <a href="/formulas/preview">前往公式試算輸入情境及加成</a>
+            }
+            else { <output>尚未設定公式</output> }
         }
         else
         {
@@ -31,6 +35,7 @@
 </main>
 
 @code {
+    private HashSet<string> targets = [];
     private StatDefinition[] stats = [];
     private StatDefinition? selected;
     private readonly string[] labels = ["基礎值", "裝備加成", "被動加成", "狀態加成", "其他加成"];
@@ -38,6 +43,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        targets = (await Catalog.FormulasAsync()).Where(f => f.Enabled).Select(f => f.TargetStatId).ToHashSet();
         stats = (await Catalog.StatsAsync()).Where(x => x.Enabled).ToArray();
         if (stats.Length > 0) Select(stats[0]);
     }

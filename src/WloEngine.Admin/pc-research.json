@@ -1,0 +1,16 @@
+{
+  "elements": {
+    "地": { "ELEMENT": 1, "ATK_K": 1.4, "DEF_K": 2.6, "MATK_K": 1.4, "MDEF_K": 2.2, "SPD_K": 1.6 },
+    "水": { "ELEMENT": 2, "ATK_K": 1.4, "DEF_K": 2, "MATK_K": 1.4, "MDEF_K": 2, "SPD_K": 1.6 },
+    "火": { "ELEMENT": 3, "ATK_K": 2, "DEF_K": 2, "MATK_K": 1.6, "MDEF_K": 2, "SPD_K": 1.6 },
+    "風": { "ELEMENT": 4, "ATK_K": 1.4, "DEF_K": 2, "MATK_K": 1.4, "MDEF_K": 2, "SPD_K": 2.1 }
+  },
+  "candidates": {
+    "ATK": "LV * ATK_K + STR * 2",
+    "DEF": "LV * DEF_K + CON * 1.75",
+    "MATK": "LV * MATK_K + INT * 2",
+    "MDEF": "LV * MDEF_K + WIS * 2.2",
+    "SPD": "LV * SPD_K + AGI * 1.8",
+    "HP": "ROUND(180 + LV + (2 + 2 * LV ^ 0.35) * CON + H)"
+  }
+}

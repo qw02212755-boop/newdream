@@ -1,0 +1,220 @@
+@using WloEngine.Domain
+@using Microsoft.AspNetCore.Components.Forms
+@inject NavigationManager Navigation
+
+<nav data-enhance-nav="false">
+    <a href="/formulas">全部公式</a>
+    <a href="/formulas/editor">新增公式</a>
+    <a href="/formulas/preview">正式與研究試算</a>
+    <a href="/formulas/history">版本歷史</a>
+</nav>
+<p role="status" class="@(failed ? "error" : "")">@message</p>
+@if (Page == "formulas")
+{
+    <main>
+        <div class="tools">
+            <input placeholder="搜尋代碼或名稱" @bind="search" @bind:event="oninput" />
+            <select aria-label="分類" @bind="filter">
+                <option value="">全部分類</option>
+                @foreach (var group in rules.Select(x => x.Category).Distinct()) { <option>@group</option> }
+            </select>
+            <a href="/formulas.json" download>匯出 JSON</a>
+            <label>選檔匯入<InputFile OnChange="Import" accept=".json" /></label>
+        </div>
+        <p>匯入會依 ID 更新，包含啟用狀態。請先備份並確認核准標記。</p>
+        <table data-enhance-nav="false">
+            <thead><tr><th>名稱 / 代碼</th><th>分類</th><th>公式</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody>
+            @foreach (var f in rules.Where(x => (filter == "" || filter == x.Category) &&
+                $"{x.Name} {x.Code}".Contains(search, StringComparison.OrdinalIgnoreCase)))
+            {
+                <tr>
+                    <td>@f.Name<small>@f.Code · @($"v{f.Version}")</small></td>
+                    <td>@f.Category</td><td>@f.Expression</td>
+                    <td>@(f.Research ? "研究" : f.Enabled ? "正式啟用" : "正式停用")</td>
+                    <td><a href="@Link("editor", f)">編輯</a>
+                        <a href="@(Link("editor", f) + "&copy=true")">複製</a>
+                        <a href="@Link("history", f)">歷史</a>
+                        @if (f.Enabled)
+                        {
+                            <button @onclick="() => Apply(() => Catalog.SaveFormulaAsync(f with { Enabled = false }, false))">停用</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (rules.Length == 0) { <p>尚無自訂公式。可新增公式或前往試算頁查看獨立研究資料。</p> }
+    </main>
+}
+else
+{
+    @if (Page == "formulas/editor")
+    {
+        <main>
+            <h2>@(original == null ? "新公式" : $"{original.Name} · v{original.Version}")</h2>
+            <div class="fields">
+                <label>唯一 ID<input readonly="@(original != null)" @bind="id" /></label>
+                <label>代碼<input @bind="code" /></label>
+                <label>名稱<input @bind="name" /></label>
+                <label>說明<input @bind="description" /></label>
+                <label>分類<input @bind="category" /></label>
+                <label>目標能力<select @bind="target">
+                    @foreach (var stat in Targets) { <option value="@stat.Id">@stat.Code · @stat.Name</option> }
+                </select></label>
+                <label>取整<select @bind="rounding">
+                    <option value="None">不取整</option><option value="Round">四捨五入</option>
+                    <option value="Floor">向下取整</option><option value="Ceil">向上取整</option>
+                </select></label>
+                <label>下限<input type="number" step="any" @bind="min" /></label>
+                <label>上限<input type="number" step="any" @bind="max" /></label>
+                <label>僅研究<input type="checkbox" disabled="@(original != null || lockedResearch)" @bind="research" /></label>
+                @if (!research)
+                {
+                    <label>已核准自訂公式<input type="checkbox" @bind="approved" /></label>
+                    <label>正式啟用<input type="checkbox" @bind="enabled" /></label>
+                }
+            </div>
+            <p>BASE 取基礎值，FINAL 含加成，DERIVED 取未加成的衍生值。情境參數可加 CTX 前綴。</p>
+            <div class="tools">
+                <select aria-label="變數" @bind="variable">
+                    @foreach (var key in Variables) { <option>@key</option> }
+                </select>
+                <button @onclick="() => expression += variable">插入變數</button>
+            </div>
+            <p>
+                @foreach (var fn in MathExpression.Functions)
+                {
+                    <button class="compact" @onclick='() => expression += fn + "("'>@fn</button>
+                }
+            </p>
+            <textarea aria-label="公式內容" rows="3" maxlength="2048" @bind="expression" @bind:event="oninput"></textarea>
+            <button @onclick="Save">儲存公式</button>
+        </main>
+    }
+    @if (Page == "formulas/history")
+    {
+        <nav data-enhance-nav="false">
+            @foreach (var f in rules) { <a href="@Link("history", f)">@f.Name</a> }
+        </nav>
+        @if (original == null) { <p>請選取要比較的公式。</p> }
+        else
+        {
+            <main>
+                <h2>@original.Name · 目前 @($"v{original.Version}")</h2>
+                <p>@original.Expression · 試算 @Result(original)</p>
+                @if (original.History.Length == 0) { <p>尚無舊版本。</p> }
+                @foreach (var version in original.History.Reverse())
+                {
+                    <aside>
+                        <b>@($"v{version.Version}") · @version.Expression · 試算 @Result(version)</b>
+                        <details>
+                            <summary>比較完整設定（舊版 / 目前）</summary>
+                            <div class="compare"><pre>@Snapshot(version)</pre><pre>@Snapshot(original)</pre></div>
+                        </details>
+                        <button @onclick="() => Apply(() => Catalog.RestoreFormulaAsync(original.Id, version.Version, original.Version))">還原 @($"v{version.Version}")（含啟用狀態）</button>
+                    </aside>
+                }
+            </main>
+        }
+    }
+    @if (Page == "formulas/editor")
+    {
+        var steps = new List<string>();
+        var result = Result(Draft(true), steps);
+        <main>
+            <h2>即時檢查與試算</h2>
+            <p>修改前 @(original == null ? "無" : Result(original))</p>
+            <output>修改後 @result</output>
+            <pre>@string.Join("\n", steps)</pre>
+        </main>
+    }
+    @if (Page == "formulas/editor" || Page == "formulas/preview" || original != null)
+    {
+        <aside>
+            <h2>試算輸入</h2>
+            <div class="fields numbers">
+                <label>元素<select @bind="element">
+                    @foreach (var key in Pc.Elements.Keys) { <option>@key</option> }
+                </select></label>
+                @foreach (var key in new[] { "LV", "CLASS", "REBIRTH_COUNT", "H" })
+                {
+                    <label>@(key switch { "LV" => "等級", "CLASS" => "職業", "H" => "溫泉加成", _ => "轉生次數" })
+                        <input type="number" step="any" @bind="inputs[key]" @bind:event="oninput" /></label>
+                }
+            </div>
+            <details>
+                <summary>各項能力及固定加成</summary>
+                <table class="numbers">
+                    <thead><tr><th>能力</th><th>基礎</th><th>裝備</th><th>被動</th><th>狀態</th></tr></thead>
+                    <tbody>
+                    @foreach (var stat in stats)
+                    {
+                        <tr>
+                            <td>@stat.Code</td>
+                            <td>@if (!stat.IsDerived)
+                                { <input aria-label="@(stat.Code + " 基礎")" type="number" step="any" @bind="bases[stat.Code]" @bind:event="oninput" /> }
+                                else { <span>公式</span> }</td>
+                            @for (var i = 0; i < 3; i++)
+                            {
+                                var index = i;
+                                <td><input aria-label="@(stat.Code + " " + layers[index])" type="number" step="any" @bind="bonuses[stat.Id][index]" @bind:event="oninput" /></td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </details>
+        </aside>
+    }
+    @if (Page == "formulas/preview")
+    {
+        <main>
+            <h2>正式試算 · @element</h2>
+            @foreach (var stat in Targets)
+            {
+                var rule = rules.SingleOrDefault(f => f.Enabled && f.TargetStatId == stat.Id);
+                var log = new List<string>();
+                <details>
+                    <summary>@stat.Code · @(rule == null ? "尚未設定公式" : Result(rule, log))</summary>
+                    <pre>@string.Join("\n", log)</pre>
+                </details>
+            }
+            <h2>自訂研究試算</h2>
+            @foreach (var f in rules.Where(x => x.Research))
+            {
+                <p>@f.Name · @Result(f)</p>
+            }
+        </main>
+        <main>
+            <h2>台灣 PC 候選公式 · 未驗證</h2>
+            <p>2007 年未轉職主角裸裝試算，忽略加成。HP 來自 2023 年資料。SP 未知。未寫入正式設定。</p>
+            <label>五項結果四捨五入（半點遠離零，僅供比較）<input type="checkbox" @bind="roundTrial" /></label>
+            <table>
+                <thead><tr><th>元素</th>@foreach (var key in Pc.Candidates.Keys) { <th>@key</th> }<th>SP</th></tr></thead>
+                <tbody>
+                @foreach (var group in Pc.Elements.Keys)
+                {
+                    <tr><td>@group</td>@foreach (var key in Pc.Candidates.Keys) { <td>@Trial(key, group)</td> }<td>未知</td></tr>
+                }
+                </tbody>
+            </table>
+            @foreach (var pair in Pc.Candidates)
+            {
+                var trace = new List<string>();
+                <details>
+                    <summary>@element · @pair.Key = @pair.Value → @Trial(pair.Key, element, trace)</summary>
+                    <pre>@string.Join("\n", trace)</pre>
+                </details>
+            }
+        </main>
+    }
+}
+
+@code {
+    private static string Snapshot(FormulaDefinition f) => System.Text.Json.JsonSerializer.Serialize(
+        f with { History = [] }, new System.Text.Json.JsonSerializerOptions
+        {
+            WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All)
+        });
+}
