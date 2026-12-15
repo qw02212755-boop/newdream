@@ -31,7 +31,9 @@ public sealed partial class CharacterStore(IDbContextFactory<GameDbContext> fact
     {
         await using var db = await factory.CreateDbContextAsync();
         var row = await db.Characters.FindAsync(id.ToString()) ?? throw new KeyNotFoundException("無此角色。");
-        return (JsonSerializer.Deserialize<CharacterInstance>(row.Snapshot)
-            ?? throw new InvalidDataException("角色資料錯誤。"), row.Revision);
+        var actor = JsonSerializer.Deserialize<CharacterInstance>(row.Snapshot)
+            ?? throw new InvalidDataException("角色資料錯誤。");
+        if (await new EfGameplayStore(factory).LoadAsync(id) is { } bag) actor.BindBag(bag);
+        return (actor, row.Revision);
     }
 }

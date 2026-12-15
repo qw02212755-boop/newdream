@@ -35,14 +35,14 @@ public record CompanionRules(string TemplateId, string Version, Dictionary<strin
         int.TryParse(Read(key), out var n) && n >= min ? n : throw new InvalidDataException($"{key} 數值不合法。");
 }
 
-public record SandboxItems(int Stars, string[] Equipment, string[] Skills, string[] Weapons);
+public record SandboxItems(int Stars, string[] Equipment, string[] Skills, string[] Weapons, InventorySnapshot? Bag = null);
 public interface ICompanionInventory
 {
     SandboxItems Spend(SandboxItems items, int amount);
     SandboxItems Reward(SandboxItems items, string scope, string skill, string weapon);
 }
 
-internal sealed class TrialInventory : ICompanionInventory
+internal sealed class TrialInventory(CharacterInstance pet, Guid request) : ICompanionInventory
 {
     public SandboxItems Spend(SandboxItems items, int amount) => items.Stars >= amount
         ? items with { Stars = items.Stars - amount } : throw new InvalidDataException("星星不足。");
@@ -57,6 +57,7 @@ internal sealed class TrialInventory : ICompanionInventory
             _ => throw new InvalidDataException("卸裝範圍未知。")
         })
             throw new InvalidDataException("請先卸裝。");
+        pet.ChangeBag(new(request, BagAction.取得, Template: ItemTemplate.Custom("reward." + request, weapon, "武器") with { Owner = "人寵", Actor = pet.Plan.TemplateId }, Source: "轉生"));
         return items with { Skills = [.. items.Skills, skill], Weapons = [.. items.Weapons, weapon] };
     }
 }
@@ -68,13 +69,53 @@ public record CompanionTrial(CharacterInstance Pet, CompanionRules Rules, Sandbo
     bool BattleDead = false, string? Quest = null, StoryStage Story = StoryStage.存活,
     string Form = "初始", int Count = 0, int Extra = 0)
 {
-    public CompanionTrial Apply(TrialAction action)
+    private CharacterInstance CopyPet() { var pet = JsonSerializer.Deserialize<CharacterInstance>(JsonSerializer.Serialize(Pet))!; if (Items.Bag != null) pet.BindBag(Inventory.FromSnapshot(Items.Bag)); return pet; }
+
+    public CompanionTrial LinkBag()
     {
+        if (Items.Bag != null) return this;
+        var pet = CopyPet();
+        // 舊版只有名稱。按快照身分產生可重現的自訂物件，不推測原版能力。
+        int sequence = 0;
+        Guid Key() => new(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{pet.Id:N}/{++sequence}")).AsSpan(0, 16));
+        foreach (var (name, wear) in Items.Equipment.Select(x => (x, true)).Concat(Items.Weapons.Select(x => (x, false))))
+        {
+            var id = Key();
+            int slot = Enumerable.Range(0, pet.Bag.Capacity).FirstOrDefault(i => pet.Bag.Rows.All(h => h.Position != i));
+            pet.ChangeBag(new(id, BagAction.取得, Template: ItemTemplate.Custom("trial." + id, name, wear ? name : "武器"), Source: "沙盒"));
+            if (wear) pet.ChangeBag(new(Key(), BagAction.穿戴, slot));
+        }
+        return WithBag(pet);
+    }
+
+    private CompanionTrial WithBag(CharacterInstance pet) => this with
+    {
+        Pet = pet,
+        Items = Items with
+        {
+            Bag = pet.Bag.Snapshot(),
+            Equipment = pet.Bag.Worn().Select(x => x.Item.Template.Slot!).ToArray()
+        }
+    };
+
+    public CompanionTrial MoveItem(BagCommand command)
+    {
+        if (Items.Bag == null) return LinkBag().MoveItem(command);
+        var pet = CopyPet();
+        pet.ChangeBag(command, Form);
+        return WithBag(pet);
+    }
+
+    public CompanionTrial Apply(TrialAction action, Guid? token = null)
+    {
+        var request = token ?? Guid.NewGuid();
+        if (Items.Bag == null) return LinkBag().Apply(action, request);
         if (Pet is not PetInstance || Rules.TemplateId != Pet.Plan.TemplateId ||
             string.IsNullOrWhiteSpace(Rules.Version) || Items.Stars < 0)
             throw new InvalidDataException("人寵、規則版本或資源不符。");
         if (action == TrialAction.卸裝 && Items.Equipment.Length > 0)
-            return this with { Items = Items with { Equipment = [] } };
+            return MoveItem(new(request, BagAction.全部卸下));
         if (BattleDead)
             return action == TrialAction.戰鬥救起 ? this with { BattleDead = false }
                 : throw new InvalidDataException("戰鬥死亡須先救起。");
@@ -88,7 +129,8 @@ public record CompanionTrial(CharacterInstance Pet, CompanionRules Rules, Sandbo
             return this with { Quest = quest };
         }
         if (Quest != quest) throw new InvalidDataException("未完成死亡任務。");
-        ICompanionInventory inventory = new TrialInventory();
+        var copy = CopyPet();
+        ICompanionInventory inventory = new TrialInventory(copy, request);
         if (action == TrialAction.劇情死亡 && Story == StoryStage.存活)
             return this with { Story = StoryStage.死亡 };
         if (action == TrialAction.劇情復活 && Story == StoryStage.死亡)
@@ -97,9 +139,12 @@ public record CompanionTrial(CharacterInstance Pet, CompanionRules Rules, Sandbo
             throw new InvalidDataException("目前劇情階段不允許此操作。");
         if (Count >= Rules.Number("次數", 1)) throw new InvalidDataException("已達轉生次數。");
         if (Pet.Level < Rules.Number("最低等級", 1)) throw new InvalidDataException("等級不足。");
+        // 僅明確啟用材料測例時，從轉生副本扣除一份指定道具。
+        if (Rules.Fields.ContainsKey("轉生材料"))
+            copy.Bag.Remove(Rules.Read("轉生材料"), 1);
         var rewards = inventory.Reward(Items, Rules.Read("卸裝"), Rules.Read("技能"), Rules.Read("專武"));
         var extra = Rules.Number("額外點數");
-        var copy = JsonSerializer.Deserialize<CharacterInstance>(JsonSerializer.Serialize(Pet))!;
+
         copy.SandboxRebirth(Rules.Number("降級"), extra, Rules.Read("配點"));
         return this with
         {
@@ -107,7 +152,7 @@ public record CompanionTrial(CharacterInstance Pet, CompanionRules Rules, Sandbo
             Count = Count + 1,
             Extra = checked(Extra + extra),
             Form = Rules.Read("形態"),
-            Items = rewards,
+            Items = rewards with { Bag = copy.Bag.Snapshot() },
             Quest = null,
             Story = StoryStage.存活
         };

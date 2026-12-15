@@ -1,0 +1,147 @@
+@using WloEngine.Application
+@using WloEngine.Domain
+@using WloEngine.Infrastructure
+@using System.Text.Json
+@inject IInventoryStore Bags
+@inject ICharacterStore Actors
+@inject ResearchStore Trials
+@inject ContentCatalog Catalog
+@inject GrowthDefaults Defaults
+
+<h2>道具模板 · 自訂測試</h2>
+<p><a href="/research/evidence" data-enhance-nav="false">PC 來源證據</a> · 22 與 13 筆專武尚未跨版本配對，研究文字不會建立裝備。</p>
+<button @onclick="()=>Edit(Potion())">新增消耗品</button>
+<button @onclick="()=>Edit(Sword())">新增裝備</button>
+@foreach(var t in templates){
+<button @onclick="()=>Edit(t,t.Version)">@t.Name 第 @t.Version 版 @(t.Enabled?"":"停用")</button>
+}
+<details open>
+<summary>模板設定 · 修改只影響新取得的道具</summary>
+<p>Stack 為堆疊上限，Slot 為裝備欄。Owner 可填不限、主角、人寵。Actor 填模板代碼 ID，Minimum 為最低等級。ClassId 與 Form 限定職業和形態。Stat 與 Bonus 設定能力代碼與固定加成。未知原始 ID 留空。</p>
+<textarea aria-label="道具模板" rows="10" style="width:100%" @bind="json"></textarea>
+<button @onclick="Save">儲存模板</button>
+</details>
+<p role="status">@notice</p>
+<h2>單一角色背包</h2>
+<select @bind="actorTemplate">@foreach(var t in characters){<option value="@t.Id">@t.Name</option>}</select>
+<button @onclick="Create">建立測試角色</button>
+<label>角色識別碼 <input @bind="key" /></label>
+<button @onclick="Load">讀取角色</button>
+<p><a href="/research/companion-rebirth" data-enhance-nav="false">人寵轉生沙盒</a> · 選擇獨立研究快照</p>
+@foreach(var id in ids){<button @onclick="()=>OpenTrial(id)">沙盒 @(id.ToString()[..8])</button>}
+@if(actor!=null){
+<h3>@actor.Plan.Name · @(trial?"研究沙盒":"角色") · 剩餘 @actor.Bag.FreeSlots / @actor.Bag.Capacity 格</h3>
+<p>@actor.Id</p>
+<p>@comparison</p>
+<label>取得模板 <select @bind="selected">@foreach(var t in templates.Where(t=>t.Enabled)){<option value="@t.Id">@t.Name</option>}</select></label>
+<label>數量 <input type="number" @bind="amount" /></label>
+<label>目的格（從 0 起） <input type="number" @bind="target" /></label>
+<button @onclick="()=>Run(BagAction.取得,0)">取得</button>
+<table><thead><tr><th>位置</th><th>實例及來源</th><th>數量</th><th>操作</th></tr></thead>
+<tbody>
+@foreach(var h in actor.Bag.Rows){
+var t=h.Item.Template;
+<tr><td>@(h.Position<0?t.Slot:h.Position.ToString())</td><td>@t.Name v@(t.Version) · @h.Item.Source · @h.Item.Id</td><td>@h.Quantity / @t.Stack</td>
+<td>
+@if(h.Position<0){
+<button @onclick="()=>Run(BagAction.卸下,actor.Bag.Worn().ToList().IndexOf(h))">卸下</button>
+}else{
+<button @onclick="()=>Run(BagAction.移動,h.Position)">移動</button>
+@if(t.Slot!=null){<button @onclick="()=>Run(BagAction.穿戴,h.Position)">穿戴</button>}
+else{
+<button @onclick="()=>Run(BagAction.消耗,h.Position)">消耗</button>
+<button @onclick="()=>Run(BagAction.拆分,h.Position)">拆分</button>
+}
+}
+</td></tr>
+}
+</tbody></table>
+}
+@code{
+    ItemTemplate[] templates=[];
+    CharacterTemplate[] characters=[];
+    Guid[] ids=[];
+    string selected="",notice="",json="",key="",actorTemplate="",comparison="";
+    CharacterInstance? actor;
+    int? expected;
+    string? editing;
+    int amount=1,target=1,revision;
+    bool trial,busy;
+    static ItemTemplate Potion()=>ItemTemplate.Custom("custom.potion","練習藥水") with{Stack=10};
+    static ItemTemplate Sword()=>ItemTemplate.Custom("custom.sword","練習劍","武器") with{Stat="STR",Bonus=5};
+    protected override async Task OnInitializedAsync(){
+        templates=await Catalog.ItemsAsync();
+        selected=templates.FirstOrDefault(x=>x.Enabled)?.Id??"";
+        characters=(await Catalog.GrowthAsync()).OfType<CharacterTemplate>().Where(t=>t.Enabled).ToArray();
+        actorTemplate=characters.FirstOrDefault()?.Id??"";
+        ids=Trials.TrialIds();
+        Edit(Potion());
+    }
+    void Edit(ItemTemplate t,int? version=null){
+        expected=version;
+        editing=version==null?null:t.Id;
+        json=JsonSerializer.Serialize(t,new JsonSerializerOptions{WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All)});
+    }
+    async Task Guard(Func<Task> action){
+        if(busy)return;
+        busy=true;
+        notice="";
+        try{await action();}
+        catch(Exception e){notice=e.Message;}
+        finally{busy=false;}
+    }
+    Task Save()=>Guard(async()=>{
+        var t=JsonSerializer.Deserialize<ItemTemplate>(json)??throw new InvalidDataException("請輸入模板。");
+        if(editing!=null&&editing!=t.Id)throw new InvalidDataException("編輯時不可變更識別碼。");
+        await Catalog.SaveItemAsync(t,expected);
+        templates=await Catalog.ItemsAsync();
+        selected=t.Id;
+        Edit(t,(expected??0)+1);
+        notice="模板已儲存";
+    });
+    Task Create()=>Guard(async()=>{
+        var created=await Catalog.SpawnAsync(actorTemplate,Defaults,42);
+        await Actors.SaveAsync(created,0);
+        key=created.Id.ToString();
+        await Read(created.Id);
+    });
+    Task Load()=>Guard(()=>Read(Guid.Parse(key)));
+    async Task Read(Guid id){
+        var loaded=await Actors.LoadAsync(id);
+        actor=loaded.Instance;
+        trial=false;
+        comparison=await Display(actor);
+    }
+    Task OpenTrial(Guid id)=>Guard(async()=>{
+        var step=Trials.Steps(id)[0];
+        actor=step.After.LinkBag().Pet;
+        revision=step.Revision;
+        trial=true;
+        comparison=await Display(actor);
+    });
+    async Task<string> Display(CharacterInstance a){
+        var stats=await Catalog.CharacterStatsAsync(a,null,null);
+        var codes=a.Plan.Codes.Concat(a.Bag.Worn().Select(x=>x.Item.Template.Stat).OfType<string>()).Distinct();
+        return string.Join(" · ",codes.Select(c=>c+" "+(stats.Evaluate(c)?.ToString()??"未知")));
+    }
+    Task Run(BagAction action,int from)=>Guard(async()=>{
+        var current=actor!;
+        var template=templates.FirstOrDefault(t=>t.Id==selected);
+        if(action==BagAction.取得 && (template==null || !(await Catalog.ItemsAsync()).Any(t=>t.Id==template.Id && t.Enabled && t.Version==template.Version)))
+            throw new InvalidDataException("模板不存在、停用或版本過期，請重新載入。");
+        var command=new BagCommand(Guid.NewGuid(),action,from,target,amount,template);
+        var before=await Display(current);
+        if(trial){
+            Trials.TrialBag(current.Id,revision,command);
+            var step=Trials.Steps(current.Id)[0];
+            actor=step.After.Pet;
+            revision=step.Revision;
+        }else{
+            var next=current.Bag.Apply(command,current);
+            await Bags.SaveAsync(next,current.Bag.Version,command.Request);
+            current.BindBag(next);
+        }
+        comparison=before+" → "+await Display(actor!);
+        notice="已完成"+action;
+    });
+}

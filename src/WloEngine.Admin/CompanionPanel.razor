@@ -15,6 +15,8 @@
 </select></label>
 <label>版本 <input @bind="version" /></label>
 <label>起始等級 <input type="number" @bind="level"/></label>
+<label><input type="checkbox" @bind="consume"/>自訂轉生消耗一份材料</label>
+@if(consume){<label>道具 ID <input @bind="material"/></label>}
 <label>持有星星 <input type="number" @bind="stars"/></label>
 <label><input type="checkbox" @bind="equipped"/>穿戴裝備</label>
 <p>資格填允許，卸裝填全部、防具或免卸。配點填保留或單項能力代碼。空白為未知。</p>
@@ -47,7 +49,7 @@ var s=current.After;
 }
 <h3>操作紀錄</h3>
 @foreach(var h in history){
-<details><summary>@h.At.ToString("u") · @(h.Action?.ToString()??"建立") · @h.After.Rules.Version</summary>
+<details><summary>@h.At.ToString("u") · @(h.Action?.ToString()??h.Operation?.ToString()??"建立") · @h.After.Rules.Version</summary>
 @if(h.Before!=null){<p>@Describe(h.Before)</p>}
 <p>@Describe(h.After)</p></details>
 }
@@ -56,7 +58,8 @@ var s=current.After;
     PetTemplate[] pets=[];
     string template="pet.test05",version="Custom-1",message="",before="",after="";
     int level=100,stars=2;
-    bool equipped=true;
+    bool equipped=true,consume;
+    string material="";
     Dictionary<string,string?> fields=new();
     Guid[] ids=[];
     TrialStep[] history=[];
@@ -88,12 +91,13 @@ var s=current.After;
             while(pet.Level<level) pet.Gain(pet.NextCost!.Value);
             var rules=new CompanionRules(template,version,fields.ToDictionary(x=>x.Key,
                 x=>new RuleEvidence(x.Value,"沙盒輸入",string.IsNullOrWhiteSpace(x.Value)?"Unknown":"Custom")));
+            if(consume)rules.Fields["轉生材料"]=new(material,"沙盒輸入","Custom");
             Store.StartTrial(pet,rules,stars,equipped);
             ids=Store.TrialIds();
             Load(pet.Id);
         }catch(Exception e){message=e.Message;}
     }
-    static string Describe(CompanionTrial s)=>$"LV{s.Pet.Level} · {s.Form} · 戰鬥{(s.BattleDead?"死亡":"存活")} · 劇情{s.Story} · 任務 {s.Quest??"未完成"} · 星星 {s.Items.Stars} · 裝備[{string.Join(",",s.Items.Equipment)}] · 技能[{string.Join(",",s.Items.Skills)}] · 專武[{string.Join(",",s.Items.Weapons)}] · 轉生 {s.Count} 次 · 額外點數 {s.Extra} · 未分配 {s.Pet.Unspent} · "+string.Join(" ",s.Pet.Plan.Codes.Select((c,i)=>$"{c} {s.Pet.Value(i)}"));
+    static string Describe(CompanionTrial s)=>$"LV{s.Pet.Level} · {s.Form} · 戰鬥{(s.BattleDead?"死亡":"存活")} · 劇情{s.Story} · 任務 {s.Quest??"未完成"} · 星星 {s.Items.Stars} · 背包 {s.Pet.Bag.Stacks.Sum(x=>(long)x.Quantity)} 件 · 裝備[{string.Join(",",s.Items.Equipment)}] · 技能[{string.Join(",",s.Items.Skills)}] · 專武[{string.Join(",",s.Items.Weapons)}] · 轉生 {s.Count} 次 · 額外點數 {s.Extra} · 未分配 {s.Pet.Unspent} · "+string.Join(" ",s.Pet.Plan.Codes.Select((c,i)=>$"{c} {s.Pet.Value(i)}"));
     int generation;
     async Task<(string,string)> Stats(TrialStep step){
         async Task<string> Derived(CharacterInstance pet){

@@ -4,6 +4,7 @@ namespace WloEngine.Domain;
 
 public sealed record ExternalId(string Version, string Id);
 
+[JsonDerivedType(typeof(ItemTemplate), "item")]
 [JsonDerivedType(typeof(CharacterTemplate), "character")]
 [JsonDerivedType(typeof(PetTemplate), "pet")]
 [JsonDerivedType(typeof(GrowthProfile), "growth")]

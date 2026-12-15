@@ -26,6 +26,9 @@ public sealed class StatContainer
     private readonly Dictionary<string, StatDefinition> definitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, decimal> bases = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Id, string Source), (BonusLayer Layer, decimal Amount)> bonuses = [];
+    public Func<Inventory>? InventoryProvider { get; init; }
+    private Inventory? appliedBag;
+    private long appliedVersion;
     public Func<string, decimal?>? BaseProvider { get; init; }
     public ClassDefinition? CurrentClass { get; set; }
     private readonly IStatFormula? formulas;
@@ -63,6 +66,13 @@ public sealed class StatContainer
 
     public bool RemoveBonus(string code, string source) => bonuses.Remove((Find(code).Id, source.Trim()));
 
+    internal void ClearInventoryBonuses()
+    {
+        foreach (var key in bonuses.Keys.Where(k => k.Source.StartsWith("item.", StringComparison.Ordinal)
+            && bonuses[k].Layer == BonusLayer.Equipment).ToArray())
+            bonuses.Remove(key);
+    }
+
     public int RemoveSource(string source)
     {
         var keys = bonuses.Keys.Where(k => k.Source == source.Trim()).ToArray();
@@ -79,6 +89,12 @@ public sealed class StatContainer
 
     public StatValues Get(string code)
     {
+        if (InventoryProvider?.Invoke() is { } bag && (bag != appliedBag || bag.Version != appliedVersion))
+        {
+            bag.Attach(this);
+            appliedBag = bag;
+            appliedVersion = bag.Version;
+        }
         var stat = Find(code);
         decimal? ReadBase(string key) => BaseProvider?.Invoke(key) ?? (bases.TryGetValue(key, out var value) ? value : null);
         var value = stat.IsDerived && (stat.FormulaId ?? formulas?.Binding(stat.Id)) is string id

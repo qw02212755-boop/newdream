@@ -108,6 +108,7 @@ public sealed partial class ContentCatalog
         var container = new StatContainer(stats, engine)
         {
             CurrentClass = instance.Entry?.Class,
+            InventoryProvider = () => instance.Bag,
             BaseProvider = code => instance.Plan.Codes.IndexOf(code) is var i && i >= 0 ? instance.Value(i) : null
         };
         for (int i = 0; i < instance.Plan.Codes.Length; i++)

@@ -1,5 +1,11 @@
 # 開發進度
 
+## Phase 1.6 道具、背包與裝備
+已驗證原有能力容器在穿脫與背包版本變更後同步更新。
+
+
+管理員可在 /items 建立自訂模板、操作角色或沙盒背包並比較能力。轉生材料與專武共用研究快照交易。正式流程仍阻擋。詳見[模組文件](docs/modules/INVENTORY_QUEST.md)。
+
 ## 架構骨架（Phase 1.6–1.8）
 
 已建立背包／裝備、任務、回合戰鬥 Domain 規則與測試，新增 `WloEngine.Protocol` 自訂協定、`WloEngine.Server` ASP.NET Core SignalR 權威伺服器骨架，以及 Godot .NET PC 客戶端骨架。外部來源與授權判斷登錄於 [GitHub 與官方文件參考來源](docs/research/GITHUB_REFERENCES.md)。

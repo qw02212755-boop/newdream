@@ -15,7 +15,7 @@
    - 1.5.2 人寵死亡、復活及轉生沙盒。正式流程待事件與實機證據。
    - 1.5.3 轉職魔鏡、披風及職技資格整合。
    - 1.5.4 自訂轉職、多次轉生及進化，獨立於 PC 基準。
-7. **Phase 1.6 權威服務補齊**（持久化與帳號已接上）[背包、裝備與任務](docs/modules/INVENTORY_QUEST.md) 與[持久化與帳號驗證](docs/modules/PERSISTENCE_AUTH.md) 已完成；正式入職銜接待完成。
+7. **Phase 1.6 權威服務補齊**（持久化與帳號已接上）[背包、裝備與任務](docs/modules/INVENTORY_QUEST.md) 與[持久化與帳號驗證](docs/modules/PERSISTENCE_AUTH.md) 已完成；已接入版本化道具、背包穿脫與轉生沙盒。正式入職銜接待完成。
 8. **Phase 1.7 回合模組**（骨架已建立）[可重現回合結算](docs/modules/BATTLE_TURN.md)、種子隨機、事件序列與快照雜湊已建立；技能、狀態與正式公式待逐項驗證。
 9. **Phase 1.8 客戶端與連線**（骨架已建立）[Godot PC 客戶端與 ASP.NET Core 權威伺服器](docs/modules/CLIENT_SERVER.md)、自訂協定與 SignalR Hub 已建立；帳號驗證與[可玩垂直切片](docs/modules/VERTICAL_SLICE.md)已完成；正式地圖同步待量測。
 10. **Phase 1.9 世界同步量測**（待規劃）量測同地圖人數、延遲與訊息量後，再決定是否加入 UDP 移動通道或 Orleans。
