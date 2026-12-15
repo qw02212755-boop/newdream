@@ -28,10 +28,13 @@ public sealed class PcCalibration(PcResearch pc)
     private static readonly Dictionary<string, decimal[]> Community = new()
     {
         ["地"] = [1.4m, 2.6m, 1.4m, 2.2m, 1.6m],
-        ["水"] = [1.4m, 2m, 1.4m, 2.2m, 1.6m],
-        ["火"] = [2m, 2m, 1.6m, 2.2m, 1.6m],
-        ["風"] = [1.4m, 2m, 1.4m, 2.2m, 2.1m]
+        ["水"] = [1.4m, 2m, 1.4m, 2m, 1.6m],
+        ["火"] = [2m, 2m, 1.6m, 2m, 1.6m],
+        ["風"] = [1.4m, 2m, 1.4m, 2m, 2.1m]
     };
+
+    // TW02 僅有風系等級係數，獨立保存以免 TW01 的修訂連帶改動。
+    private static readonly decimal[] Wind2010 = [1.4m, 2m, 1.4m, 2m, 2.1m];
 
     private static readonly Dictionary<string, (string Input, decimal Factor)> CommunityFactors = new()
     {
@@ -41,13 +44,14 @@ public sealed class PcCalibration(PcResearch pc)
 
     public decimal? Coefficient(string source, string code, string element)
     {
-        if (!Groups.TryGetValue(code, out var g)) return null;
+        if (!Community.ContainsKey(element) || !Groups.TryGetValue(code, out var g)) return null;
         return source switch
         {
             Sample => g.K(element),
             "TW01" => Community[element][Codes.ToList().IndexOf(code)],
-            "TW02" when element == "風" => Community["風"][Codes.ToList().IndexOf(code)],
-            "WloEngine" => pc.Elements[element][code + "_K"],
+            "TW02" when element == "風" => Wind2010[Codes.ToList().IndexOf(code)],
+            "WloEngine" when pc.Elements.TryGetValue(element, out var row)
+                && row.TryGetValue(code + "_K", out var k) => k,
             _ => null
         };
     }
@@ -59,7 +63,7 @@ public sealed class PcCalibration(PcResearch pc)
             return MathExpression.Parse("ROUND(180 + LV + (2 + 2 * LV ^ 0.35) * CON + H)")
                 .Evaluate(key => inputs.TryGetValue(key, out var n) ? n : null);
         if (source == "WloEngine")
-            return pc.Trial(code, element, inputs);
+            return pc.Elements.ContainsKey(element) ? pc.Trial(code, element, inputs) : null;
         if (Coefficient(source, code, element) is not decimal k) return null;
         var (input, factor) = source == Sample
             ? (Groups[code].Input, Groups[code].Factor) : CommunityFactors[code];
@@ -71,13 +75,28 @@ public sealed class PcCalibration(PcResearch pc)
         });
     }
 
-    public static string Status(string source, string code, string element)
+    public string Status(string source, string code, string element)
     {
-        if (code == "SP" || source == "TW02" && element != "風" ||
-            source == "TW03" && code != "HP" || code == "HP" && source is "TW01" or "TW02")
+        if (!Community.ContainsKey(element) || !pc.Elements.ContainsKey(element)
+            || !pc.Candidates.TryGetValue(code, out var expression) || string.IsNullOrWhiteSpace(expression))
             return "Unknown";
-        if (code == "HP") return "PartialMatch";
-        return code == "MDEF" && element != "地" ? "Conflict" : "CoefficientMatched";
+        if (code == "HP" && source is Sample or "TW03" or "WloEngine") return "PartialMatch";
+        var comparison = source == "WloEngine" ? Sample : source;
+        if (Coefficient(comparison, code, element) is not decimal k ||
+            Coefficient("WloEngine", code, element) is not decimal candidate) return "Unknown";
+        if (k != candidate) return "Conflict";
+
+        // 用單位輸入確認候選式確實套用該係數。TW02 不提供獨立能力乘數。
+        var group = Groups[code];
+        var (input, factor) = comparison == Sample
+            ? (group.Input, group.Factor) : CommunityFactors[code];
+        decimal? Probe(int level, int points) => pc.Trial(code, element,
+            new Dictionary<string, decimal> { ["LV"] = level, [input] = points });
+        if (Probe(1, 0) is not decimal levelFactor) return "Unknown";
+        if (levelFactor != k) return "Conflict";
+        if (comparison == "TW02") return "CoefficientMatched";
+        if (Probe(0, 1) is not decimal statFactor) return "Unknown";
+        return statFactor == factor ? "CoefficientMatched" : "Conflict";
     }
 
     public static decimal? Round(decimal? value, string mode) => value is not decimal n ? null : mode switch

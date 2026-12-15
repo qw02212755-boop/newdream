@@ -35,7 +35,7 @@
     </tbody>
 </table>
 <p>HP 候選數字 2.0、0.35、2.0、1.0、180，順序與用途待確認。SP 僅記錄 3.2、0.3、2.0、3.0、94，不推算。</p>
-<p>水、火、風的 MDEF 等級係數有衝突。社群表為 2.2，樣本假說及現有候選為 2.0。</p>
+<p>依更正後的 TW01，MDEF 等級係數為地 2.2、水火風 2.0，WIS 乘數均為 2.2。交叉狀態比較所選來源與現有候選檔，選取現有候選時與樣本假說比對。TW02 只核對風系等級係數。</p>
 <div class="fields">
     <label>觀測編號<input @bind="sampleId" /></label>
     <label>實測遊戲版本<input @bind="version" /></label>
@@ -62,7 +62,7 @@ else
             <td>@Show(prediction)</td>
             <td><input type="number" step="any" aria-label="@($"實測 {code}")" @bind="observed[code]" @bind:event="oninput" /></td>
             <td>@Show(Invalid ? null : observed[code] - prediction)</td>
-            <td>@(PcCalibration.Status(source, code, Element) switch {
+            <td>@(model.Status(source, code, Element) switch {
                 "CoefficientMatched" => "係數吻合", "PartialMatch" => "部分吻合", "Conflict" => "衝突", _ => "未知" })</td>
         </tr>
     }

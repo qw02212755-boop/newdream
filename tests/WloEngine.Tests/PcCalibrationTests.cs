@@ -50,19 +50,61 @@ public class PcCalibrationTests
     }
 
     [Fact]
-    public void WindConflictAndLimitedSourceCoverage()
+    public void CorrectedMdefAndLimitedSourceCoverage()
     {
         var model = new PcCalibration(pc);
         foreach (var element in pc.Elements.Keys)
         {
             var inputs = Inputs(100, 10);
-            Assert.Equal(242m, model.Predict("TW01", "MDEF", element, inputs));
+            Assert.Equal(element == "地" ? 242m : 222m, model.Predict("TW01", "MDEF", element, inputs));
             Assert.Equal(element == "地" ? 242m : 222m, model.Predict(PcCalibration.Sample, "MDEF", element, inputs));
-            Assert.Equal(element == "地" ? "CoefficientMatched" : "Conflict",
-                PcCalibration.Status(PcCalibration.Sample, "MDEF", element));
-            Assert.Equal(element == "風" ? 242m : (decimal?)null, model.Predict("TW02", "MDEF", element, inputs));
+            Assert.Equal("CoefficientMatched",
+                model.Status(PcCalibration.Sample, "MDEF", element));
+            Assert.Equal(element == "風" ? 222m : (decimal?)null, model.Predict("TW02", "MDEF", element, inputs));
             Assert.Null(model.Predict("TW03", "ATK", element, inputs));
         }
+    }
+
+    [Fact]
+    public void TwentyLevelCoefficientsMatchWithoutRuntimeEvidence()
+    {
+        var model = new PcCalibration(pc);
+        int count = 0;
+        foreach (var element in pc.Elements.Keys)
+        foreach (var code in PcCalibration.Groups.Keys)
+        {
+            Assert.Equal(model.Coefficient("TW01", code, element), model.Coefficient("WloEngine", code, element));
+            Assert.Equal("CoefficientMatched", model.Status("TW01", code, element));
+            Assert.Equal("CoefficientMatched", model.Status(PcCalibration.Sample, code, element));
+            Assert.Equal(element == "風" ? "CoefficientMatched" : "Unknown", model.Status("TW02", code, element));
+            count++;
+        }
+        Assert.Equal(20, count);
+    }
+
+    [Fact]
+    public void DifferentSourceValuesConflictEvenForNonMdef()
+    {
+        var model = new PcCalibration(pc);
+        pc.Elements["風"]["MDEF_K"] = 2.2m;
+        Assert.Equal("Conflict", model.Status("TW02", "MDEF", "風"));
+        Assert.Equal("Conflict", model.Status(PcCalibration.Sample, "MDEF", "風"));
+        pc.Candidates["ATK"] = "LV * ATK_K + STR * 3";
+        Assert.Equal("Conflict", model.Status("TW01", "ATK", "火"));
+        Assert.Equal("CoefficientMatched", model.Status("TW01", "DEF", "火"));
+    }
+
+    [Fact]
+    public void IncompleteOrUnknownSourcesDoNotMatch()
+    {
+        var model = new PcCalibration(pc);
+        Assert.Equal("Unknown", model.Status("missing", "ATK", "風"));
+        Assert.Equal("Unknown", model.Status("TW01", "ATK", "未知"));
+        Assert.Equal("Unknown", model.Status("TW03", "MDEF", "地"));
+        pc.Elements["水"].Remove("MDEF_K");
+        Assert.Equal("Unknown", model.Status("TW01", "MDEF", "水"));
+        pc.Candidates.Remove("ATK");
+        Assert.Equal("Unknown", model.Status(PcCalibration.Sample, "ATK", "地"));
     }
 
     [Fact]
@@ -99,7 +141,7 @@ public class PcCalibrationTests
         var model = new PcCalibration(pc);
         var csv = model.Csv(PcCalibration.Sample, "風", Inputs(100, 10),
             new Dictionary<string, decimal?> { ["MDEF"] = 242 }, "Raw", "A", "", null, "=1+1");
-        Assert.Contains("222,20,\"'=1+1\",\"Conflict\",\"MDEF\"", csv);
+        Assert.Contains("222,20,\"'=1+1\",\"CoefficientMatched\",\"MDEF\"", csv);
         Assert.DoesNotContain("RuntimeVerified", csv);
         var sp = csv.Split("\r\n").Single(s => s.Contains("\"SP\""));
         Assert.Equal("", sp.Split(',')[20]);

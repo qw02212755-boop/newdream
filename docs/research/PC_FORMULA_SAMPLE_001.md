@@ -30,12 +30,14 @@
 | ATK／STR 2.0 | 1.4,1.4,2,1.4 | 1.4 | — | 1.4,1.4,2,1.4 | 1.4,1.4,2,1.4 | CoefficientMatched | CoefficientMatched |
 | DEF／CON 1.75 | 2.6,2,2,2 | 2 | — | 2.6,2,2,2 | 2.6,2,2,2 | CoefficientMatched | CoefficientMatched |
 | MATK／INT 2.0 | 1.4,1.4,1.6,1.4 | 1.4 | — | 1.4,1.4,1.6,1.4 | 1.4,1.4,1.6,1.4 | CoefficientMatched | CoefficientMatched |
-| MDEF／WIS 2.2 | 2.2,2.2,2.2,2.2 | 2.2 | — | 2.2,2,2,2 | 2.2,2,2,2 | CoefficientMatched | 地吻合，水火風 Conflict |
+| MDEF／WIS 2.2 | 2.2,2,2,2 | 2.0 | — | 2.2,2,2,2 | 2.2,2,2,2 | CoefficientMatched | CoefficientMatched |
 | SPD／AGI 1.8 | 1.6,1.6,1.6,2.1 | 2.1 | — | 1.6,1.6,1.6,2.1 | 1.6,1.6,1.6,2.1 | CoefficientMatched | CoefficientMatched |
 | HP | — | — | 2023 候選 | 數字重疊 | 沿用 TW03 | PartialMatch | PartialMatch |
 | SP | — | — | — | 僅數字 | 空白 | Unknown | Unknown |
 
-「—」表示無適用資料。五個能力乘數及 20 個元素等級係數均與候選檔吻合。TW01 與候選檔的 20 個 k 中僅 17 個一致。水、火、風的 MDEF 預測相差 0.2 × LV，與 WIS 無關。LV100、WIS10 時社群候選為 242，樣本假說與候選檔為 222。這是合成輸入的預測差，未取得實測誤差。
+「—」表示無適用資料。五個能力乘數及 20 個元素等級係數均與候選檔吻合。TW01 更正後與候選檔的 20 個 k 全數一致。TW02 僅核對風系 5 個 k，未延伸到地、水、火。LV100、WIS10 的 MDEF 預測依地水火風為 242、222、222、222。
+
+2026-12-15 依使用者複核修正[先前誤植](PC_FORMULAS.md)。舊版 17/20 及非地系 Conflict 由轉錄錯誤造成，已撤回。外部樣本數字與原始候選檔均未變更，仍無實機結論。
 
 ## HP 與 SP
 
