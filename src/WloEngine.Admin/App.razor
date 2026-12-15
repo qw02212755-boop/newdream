@@ -1,4 +1,8 @@
 @page "/"
+@page "/formulas"
+@page "/formulas/editor"
+@page "/formulas/preview"
+@page "/formulas/history"
 @page "/stats"
 @page "/stats/preview"
 @inject NavigationManager Navigation
@@ -37,13 +41,21 @@
         .compact { font-size:14px; padding:4px 8px; margin:2px }
         .error { color:#a22 }
         output { font-size:24px; font-weight:bold; color:#08675e }
+        textarea,pre { width:100%; box-sizing:border-box; padding:14px; background:#f4f7fa; border:1px solid #bdcbd5; border-radius:8px; font:16px/1.5 monospace; white-space:pre-wrap; overflow-wrap:anywhere }
+        summary { cursor:pointer; color:#08675e; margin:12px 0 }
+        .compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:16px }
+        .numbers input { width:95px }
     </style>
 </head>
 <body>
     <strong>WloEngine 管理後台</strong>
-    <nav><a href="/">元素屬性</a><a href="/stats">能力值管理</a><a href="/stats/preview">能力值試算</a></nav>
+    <nav><a href="/">元素屬性</a><a href="/stats">能力值管理</a><a href="/stats/preview">能力值試算</a><a href="/formulas">公式管理</a><a href="/formulas/preview">公式試算</a></nav>
     <h1>@Title</h1>
-    @if (Path == "stats")
+    @if (Path.StartsWith("formulas"))
+    {
+        <FormulaPanel Page="@Path" ItemId="@Edit" Copy="@Copy" @rendermode="InteractiveServer" />
+    }
+    else if (Path == "stats")
     {
         <StatManager @rendermode="InteractiveServer" />
     }
@@ -116,7 +128,10 @@
 
 @code {
     private string Path => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
-    private string Title => Path switch { "stats" => "能力值管理", "stats/preview" => "能力值試算", _ => "元素屬性" };
+    [SupplyParameterFromQuery] public bool Copy { get; set; }
+    private string Title => Path switch {
+        "formulas" => "公式管理", "formulas/editor" => "公式編輯",
+        "formulas/preview" => "公式試算", "formulas/history" => "公式歷史", "stats" => "能力值管理", "stats/preview" => "能力值試算", _ => "元素屬性" };
     [SupplyParameterFromQuery] public string? Q { get; set; }
     [SupplyParameterFromQuery] public string? Edit { get; set; }
     [SupplyParameterFromQuery] public string? Message { get; set; }

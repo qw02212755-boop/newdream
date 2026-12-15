@@ -62,7 +62,7 @@
             <tr @key="x.Id">
                 <td>@x.DisplayOrder</td><td>@x.Name<small>@x.Code</small></td><td>@Label(x.Category)</td>
                 <td>@x.MinValue ～ @(x.MaxValue?.ToString() ?? "不限")
-                    <small>@(x.DefaultValue?.ToString() ?? "尚未設定公式")</small></td>
+                    <small>@(x.DefaultValue?.ToString() ?? (targets.Contains(x.Id) ? "已啟用公式" : "尚未設定公式"))</small></td>
                 <td>@x.SourceType<small>v@x.Version · @(x.Enabled ? "啟用" : "停用")</small></td>
                 <td>
                     <button class="compact" @onclick="() => Open(x)">編輯</button>
@@ -101,7 +101,12 @@
         }
     }
 
-    protected override async Task OnInitializedAsync() => rows = await Catalog.StatsAsync();
+    private HashSet<string> targets = [];
+    protected override async Task OnInitializedAsync()
+    {
+        rows = await Catalog.StatsAsync();
+        targets = (await Catalog.FormulasAsync()).Where(f => f.Enabled).Select(f => f.TargetStatId).ToHashSet();
+    }
 
     private void Open(StatDefinition? item, bool copy = false)
     {

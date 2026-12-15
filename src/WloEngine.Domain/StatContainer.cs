@@ -3,6 +3,8 @@ namespace WloEngine.Domain;
 public interface IStatFormula
 {
     decimal? Evaluate(string formulaId, Func<string, decimal?> readBase);
+    decimal? Evaluate(string id, Func<string, decimal?> readBase, Func<string, decimal> bonus) => Evaluate(id, readBase);
+    string? Binding(string statId) => null;
 }
 
 public interface IStatEffect
@@ -76,8 +78,8 @@ public sealed class StatContainer
     {
         var stat = Find(code);
         decimal? ReadBase(string key) => bases.TryGetValue(key, out var value) ? value : null;
-        var value = stat.IsDerived && stat.FormulaId is string id
-            ? formulas?.Evaluate(id, ReadBase) : ReadBase(code);
+        var value = stat.IsDerived && (stat.FormulaId ?? formulas?.Binding(stat.Id)) is string id
+            ? formulas?.Evaluate(id, ReadBase, key => bonuses.Where(x => x.Key.Id == key).Sum(x => x.Value.Amount)) : ReadBase(code);
         decimal Sum(BonusLayer layer) => bonuses
             .Where(x => x.Key.Id == stat.Id && x.Value.Layer == layer).Sum(x => x.Value.Amount);
         return new(value, Sum(BonusLayer.Equipment), Sum(BonusLayer.Passive),

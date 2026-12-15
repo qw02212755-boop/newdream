@@ -4,6 +4,7 @@ namespace WloEngine.Domain;
 
 public sealed record ExternalId(string Version, string Id);
 
+[JsonDerivedType(typeof(FormulaDefinition), "formula")]
 [JsonDerivedType(typeof(StatDefinition), "stat")]
 public record ContentDefinition
 {
