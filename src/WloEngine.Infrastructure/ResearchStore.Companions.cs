@@ -61,7 +61,8 @@ public sealed partial class ResearchStore
     public void ConfirmTrial(TrialStep preview)
     {
         var step = CheckTrial(preview.After.Pet.Id, preview.Revision - 1, preview.Action!.Value);
-        if (JsonSerializer.Serialize(step.After) != JsonSerializer.Serialize(preview.After))
+        if (JsonSerializer.Serialize(step.Before) != JsonSerializer.Serialize(preview.Before) ||
+            JsonSerializer.Serialize(step.After) != JsonSerializer.Serialize(preview.After))
             throw new InvalidDataException("預覽不符。");
         SaveStep(step with { Request = preview.Request });
     }

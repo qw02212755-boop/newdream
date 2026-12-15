@@ -114,6 +114,7 @@ public sealed class CompanionTests : IDisposable
     {
         var (db, id) = Setup();
         var preview = db.CheckTrial(id, 2, 劇情復活);
+        Assert.Throws<InvalidDataException>(() => db.ConfirmTrial(preview with { Before = null }));
         var altered = preview with { After = preview.After with { Items = preview.Before!.Items } };
         Assert.Throws<InvalidDataException>(() => db.ConfirmTrial(altered));
         Assert.Equal(2, db.Steps(id)[0].Revision);
@@ -134,5 +135,27 @@ public sealed class CompanionTests : IDisposable
         Assert.Equal(2, saved.Revision);
         Assert.Equal(StoryStage.死亡, saved.After.Story);
         Assert.Equal(2, saved.After.Items.Stars);
+    }
+
+    [Fact]
+    public void RewardAbortAndRestart()
+    {
+        var (db, id) = Setup();
+        db.ConfirmTrial(db.CheckTrial(id, 2, 劇情復活));
+        var reward = db.CheckTrial(id, 3, 轉生);
+        using var con = new SqliteConnection($"Data Source={path}/growth-research.db;Pooling=False");
+        con.Open();
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "CREATE TRIGGER fail AFTER INSERT ON companion_trials BEGIN SELECT RAISE(ABORT,'test'); END;";
+        cmd.ExecuteNonQuery();
+        Assert.Throws<SqliteException>(() => db.ConfirmTrial(reward));
+        Assert.Empty(db.Steps(id)[0].After.Items.Weapons);
+        Assert.Equal(3, db.Steps(id)[0].Revision);
+        cmd.CommandText = "DROP TRIGGER fail";
+        cmd.ExecuteNonQuery();
+        db.ConfirmTrial(reward);
+        var reopened = new ResearchStore(path);
+        Assert.Throws<InvalidDataException>(() => reopened.ConfirmTrial(reward));
+        Assert.Single(reopened.Steps(id)[0].After.Items.Weapons);
     }
 }
