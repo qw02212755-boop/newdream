@@ -30,8 +30,9 @@ public interface IBattleSessionStore
 {
     Task<BattleSession?> LoadAsync(Guid battleId, CancellationToken cancellationToken = default);
     Task<Guid?> GetOwnerAsync(Guid battleId, CancellationToken cancellationToken = default);
+    Task<Guid?> GetCharacterAsync(Guid battleId, CancellationToken cancellationToken = default);
     Task SaveAsync(BattleSession session, long expectedVersion, Guid? ownerAccountId = null,
-        CancellationToken cancellationToken = default);
+        Guid? characterId = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>冪等紀錄邊界：相同請求重送時回傳原結果，不重複發獎、扣物或結算。</summary>

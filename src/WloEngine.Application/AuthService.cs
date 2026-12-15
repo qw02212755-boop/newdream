@@ -18,7 +18,12 @@ public sealed record StoredAccount(Guid Id, string Username, string PasswordHash
 
 public sealed record AuthSession(string Token, DateTimeOffset ExpiresAt, AccountInfo Account);
 
-public sealed record CharacterProfile(Guid Id, Guid AccountId, string Name, DateTimeOffset CreatedAt);
+/// <summary>角色檔案與世界狀態。座標、等級與進行中戰鬥由伺服器權威保存，重連後據此恢復。</summary>
+public sealed record CharacterProfile(
+    Guid Id, Guid AccountId, string Name, DateTimeOffset CreatedAt,
+    string MapId = "test-map", float X = 0, float Y = 0,
+    int Level = 1, long Experience = 0, long Currency = 0,
+    Guid? ActiveBattleId = null);
 
 public interface IAccountStore
 {
@@ -40,6 +45,7 @@ public interface ICharacterProfileStore
     Task<IReadOnlyList<CharacterProfile>> ListByAccountAsync(Guid accountId,
         CancellationToken cancellationToken = default);
     Task<CharacterProfile?> FindAsync(Guid characterId, CancellationToken cancellationToken = default);
+    Task SaveStateAsync(CharacterProfile profile, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

@@ -96,6 +96,13 @@ internal sealed class CharacterProfileRow
     public Guid AccountId { get; init; }
     public required string Name { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public string MapId { get; set; } = "test-map";
+    public float X { get; set; }
+    public float Y { get; set; }
+    public int Level { get; set; } = 1;
+    public long Experience { get; set; }
+    public long Currency { get; set; }
+    public Guid? ActiveBattleId { get; set; }
 }
 
 internal sealed class InventoryRow
@@ -118,6 +125,7 @@ internal sealed class BattleRow
 {
     public Guid Id { get; init; }
     public Guid? OwnerAccountId { get; set; }
+    public Guid? CharacterId { get; set; }
     public long Version { get; set; }
     public required string Json { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
