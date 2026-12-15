@@ -46,6 +46,16 @@ public record LevelGain(int Level, long Cost, int Award, ImmutableArray<int> Add
 public class CharacterInstance
 {
     [JsonInclude] public Guid Id { get; private set; } = Guid.NewGuid();
+    [JsonInclude] public ImmutableArray<SkillRank> Learned { get; private set; } = [];
+    public IEnumerable<SkillRank> AvailableSkills() => Learned.Concat(Bag.Worn().Select(h => h.Item.Template.GrantedSkill).OfType<SkillRank>());
+    public bool Learn(SkillRank rank)
+    {
+        rank.Validate();
+        if (Learned.Any(x => x.Template.Id == rank.Template.Id && x.Template.Version == rank.Template.Version && x.Level >= rank.Level)) return false;
+        rank.Template.Require(this);
+        Learned = Learned.RemoveAll(x => x.Template.Id == rank.Template.Id && x.Template.Version == rank.Template.Version).Add(rank);
+        return true;
+    }
     public GrowthPlan Plan { get; private set; }
     [JsonIgnore] public Inventory Bag => inventory ??= new(Id, 40);
     private Inventory? inventory;

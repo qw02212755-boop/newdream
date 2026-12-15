@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace WloEngine.Domain;
 
 public record RuleEvidence(string? Value, string Source, string Status);
-public record CompanionRules(string TemplateId, string Version, Dictionary<string, RuleEvidence> Fields)
+public record CompanionRules(string TemplateId, string Version, Dictionary<string, RuleEvidence> Fields, SkillRank? RewardSkill = null)
 {
     public static CompanionRules Cloud() => new("pet.test05", "Custom-1",
         new Dictionary<string, string>
@@ -58,7 +58,7 @@ internal sealed class TrialInventory(CharacterInstance pet, Guid request) : ICom
         })
             throw new InvalidDataException("請先卸裝。");
         pet.ChangeBag(new(request, BagAction.取得, Template: ItemTemplate.Custom("reward." + request, weapon, "武器") with { Owner = "人寵", Actor = pet.Plan.TemplateId }, Source: "轉生"));
-        return items with { Skills = [.. items.Skills, skill], Weapons = [.. items.Weapons, weapon] };
+        return items with { Skills = [.. items.Skills.Append(skill).Distinct()], Weapons = [.. items.Weapons, weapon] };
     }
 }
 
@@ -146,6 +146,7 @@ public record CompanionTrial(CharacterInstance Pet, CompanionRules Rules, Sandbo
         var extra = Rules.Number("額外點數");
 
         copy.SandboxRebirth(Rules.Number("降級"), extra, Rules.Read("配點"));
+        if (Rules.RewardSkill is { } reward) copy.Learn(reward);
         return this with
         {
             Pet = copy,

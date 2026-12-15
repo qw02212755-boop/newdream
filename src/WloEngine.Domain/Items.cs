@@ -15,16 +15,16 @@ public sealed record ItemTemplate : ContentDefinition
     public string? Stat { get; init; }
     public int Bonus { get; init; }
     public ItemOrigin? Origin { get; init; }
+    public SkillRank? GrantedSkill { get; init; }
     public override void Validate()
     {
         base.Validate();
+        if (GrantedSkill != null) { if (Slot == null) throw new InvalidDataException("只有裝備能授技。"); GrantedSkill.Validate(); }
         if (Id.Length > 100 || Slot?.Length > 50 || Kind != "item" || Stack < 1 || Minimum < 1 || Owner is not ("不限" or "主角" or "人寵")
            || Slot != null && (!Valid(Slot) || Stack != 1) || Slot == null && Stat != null
            || Bonus != 0 && string.IsNullOrWhiteSpace(Stat) || ExternalIds.Length != 0)
             throw new InvalidDataException("道具資格或堆疊設定錯誤，裝備必須單件。");
-        if (Origin is { } o && (!Valid(o.Version) || o.Sha256 is not { Length: 64 } || !o.Sha256.All(Uri.IsHexDigit)
-            || o.OriginalId != null && !Valid(o.OriginalId)))
-            throw new InvalidDataException("來源版本、雜湊或原始 ID 錯誤。");
+        ValidateOrigin(Origin);
     }
     public static ItemTemplate Custom(string id, string name, string? slot = null) => new()
     {

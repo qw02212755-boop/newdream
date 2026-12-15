@@ -55,7 +55,7 @@ public sealed partial class ContentCatalog(IContentStore store)
         if (batch is not { Length: > 0 } || batch.Any(x => x is null || kind != null && x.Kind != kind))
             throw new InvalidDataException("請提供非空且類型正確的資料陣列。");
 
-        if (batch.Any(x => x is StatDefinition or FormulaDefinition or GrowthDefinition or ItemTemplate))
+        if (batch.Any(x => x is StatDefinition or FormulaDefinition or GrowthDefinition or ItemTemplate or SkillTemplate))
             throw new InvalidDataException("請使用能力或公式專用匯入功能。");
         return store.UpdateAsync(current =>
             seedOnly && current.Any(x => x.Kind == kind) ? [] : Validate(current, batch));
@@ -84,6 +84,7 @@ public sealed partial class ContentCatalog(IContentStore store)
         foreach (var item in batch)
         {
             item.Validate();
+            if ((item.Kind == "skill") != (item is SkillTemplate)) throw new InvalidDataException("技能須使用專用模板。");
             if ((item.Kind == "item") != (item is ItemTemplate)) throw new InvalidDataException("請使用道具模板。");
             if ((item.Kind == "formula") != (item is FormulaDefinition))
                 throw new InvalidDataException("請提供完整公式定義。");

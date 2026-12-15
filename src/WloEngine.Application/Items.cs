@@ -10,6 +10,14 @@ public sealed partial class ContentCatalog
         if (old?.Version != expected || expected == int.MaxValue) throw new InvalidDataException("模板版本衝突。");
         var item = input with { Version = (expected ?? 0) + 1 };
         item.Validate();
+        if (item.GrantedSkill is { } grant)
+        {
+            var template = all.OfType<SkillTemplate>().SelectMany(s => s.History.Append(s))
+                .SingleOrDefault(s => s.Id == grant.Template.Id && s.Version == grant.Template.Version);
+            if (template == null || !template.Enabled) throw new InvalidDataException("找不到可用的授予技能版本。");
+            item = item with { GrantedSkill = new(template with { History = [] }, grant.Level) };
+            item.Validate();
+        }
         if (item.Stat != null)
         {
             var stat = all.OfType<StatDefinition>().FirstOrDefault(x => x.Enabled && x.Code == item.Stat)
