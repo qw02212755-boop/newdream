@@ -87,6 +87,7 @@ public sealed partial class ResearchStore
         var report = JsonSerializer.Deserialize<EvidenceReport>(reader.GetString(0))!;
         var bytes = (byte[])reader[1];
         if (report.Key != key || report.Sha256 != PcEvidence.Hash(bytes)) throw new InvalidDataException("研究來源不一致。");
+        PcEvidence.ValidateProvenance(report.Source, report.Sha256);
         return (report, bytes);
     }
 }

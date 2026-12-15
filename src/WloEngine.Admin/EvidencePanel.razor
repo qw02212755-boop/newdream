@@ -67,14 +67,14 @@ else
     }
 }
 var filtered=Filter();
-<p>符合 @filtered.Length 筆 · 實體索引從零起算，不能代替遊戲 ID。文字候選僅顯示首個命中的線索。</p>
+<p>符合 @filtered.Length 筆 · 實體索引從零起算，不能代替遊戲 ID。未確認格式只提示首個命中線索。</p>
 <button disabled="@(page==0)" @onclick="()=>page--">上一頁</button>
 <button disabled="@((page+1)*25>=filtered.Length)" @onclick="()=>page++">下一頁</button>
 <table><thead><tr><th>索引</th><th>檔內位移／長度</th><th>遊戲 ID</th><th>狀態</th><th>文字及原始資料</th></tr></thead><tbody>
 @foreach(var row in filtered.Skip(page*25).Take(25))
 {
 <tr><td>@row.PhysicalIndex</td><td>@row.Offset ／ @row.Length</td><td>@row.GameId</td><td>@Label(row.Status)</td>
-<td>@row.Text <small>文字位移 @row.TextOffset</small><button @onclick="()=>Inspect(row)">檢視位元組</button></td></tr>
+<td>@row.Field @row.Text <small>文字位移 @row.TextOffset</small><button @onclick="()=>Inspect(row)">檢視位元組</button></td></tr>
 }
 </tbody></table>
 @if(selected is {} selection)
@@ -99,7 +99,7 @@ var filtered=Filter();
     static string Label(Proof s)=>s switch{
         Proof.FileTextConfirmed=>"檔案文字已確認",Proof.FieldConfirmed=>"欄位已確認",Proof.EventReferenceConfirmed=>"事件引用已確認",
         Proof.RuntimeVerified=>"實機已驗證",Proof.Hypothesis=>"假說",Proof.Conflict=>"衝突",_=>"未知"};
-    static string Name(EvidenceIndex x)=>$"{(x.Source.Synthetic?"合成":"樣本")} · {x.Source.SourceId} · {x.Source.FileName} · {x.Key[..8]}";
+    static string Name(EvidenceIndex x)=>$"{(PcEvidence.Misclassified(x.Source,x.Sha256)?"隔離・誤標合成":x.Source.Synthetic?"合成":"來源未核實")} · {x.Source.SourceId} · {x.Source.FileName} · {x.Key[..8]}";
     protected override void OnInitialized()
     {
         sources=Store.EvidenceSources();

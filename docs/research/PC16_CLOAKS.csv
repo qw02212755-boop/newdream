@@ -1,0 +1,13 @@
+FileName,Sha256,Parser,Group,FirstIndex,LastIndex,Count,FirstRecordOffset,FirstTextOffset,Stride,VariableOffsets,GameId,Status
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Killer Manteau,1741,1790,50,795637,795644,457,22 42,,FileTextConfirmed
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Warrior Manteau,1791,1840,50,818487,818493,457,22 42,,FileTextConfirmed
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Knight Manteau,1841,1890,50,841337,841344,457,22 23 42,,FileTextConfirmed
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Wit Manteau,1891,1940,50,864187,864197,457,22 42,,FileTextConfirmed
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Priest Manteau,1941,1990,50,887037,887044,457,22 42,,FileTextConfirmed
+Item.dat.bak_orig,d8856e6520b50ce0c479ea5b3f034ffd98f31f99c0fe7ff3814a13ef4b02f097,pc-1.5.1b.2,Seer Manteau,1991,2040,50,909887,909896,457,22 42,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,殺手披風,2512,2561,50,1132912,1132919,451,16 36,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,武士披風,2562,2611,50,1155462,1155469,451,16 36,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,騎士披風,2612,2661,50,1178012,1178019,451,16 17 36,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,智者披風,2662,2711,50,1200562,1200569,451,16 36,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,牧師披風,2712,2761,50,1223112,1223119,451,16 36,,FileTextConfirmed
+Item.dat,c7af72d62fe6b00e313e50e36ace5a3189967a60e8227b4727f51b9bce08c003,pc-1.5.1b.2,先知披風,2762,2811,50,1245662,1245669,451,16 36,,FileTextConfirmed
