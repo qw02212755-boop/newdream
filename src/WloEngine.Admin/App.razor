@@ -2,6 +2,7 @@
 @page "/class-change"
 @page "/class-change/preview"
 @page "/class-change/history"
+@page "/research/companion-rebirth"
 @page "/research/evidence"
 @page "/research"
 @page "/research/observations"
@@ -75,6 +76,10 @@
     @if (Path.StartsWith("class"))
     {
         <ClassPanel Page="@Path" @rendermode="InteractiveServer" />
+    }
+    else if (Path == "research/companion-rebirth")
+    {
+        <CompanionPanel @rendermode="InteractiveServer" />
     }
     else if (Path == "research/evidence")
     {

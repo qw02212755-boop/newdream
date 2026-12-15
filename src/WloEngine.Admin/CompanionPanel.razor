@@ -1,0 +1,124 @@
+@using WloEngine.Domain
+@using WloEngine.Application
+@using WloEngine.Infrastructure
+@inject ResearchStore Store
+@inject ContentCatalog Catalog
+@inject GrowthDefaults Defaults
+
+<a href="/research" data-enhance-nav="false">研究中心</a>
+<h2>人寵劇情與轉生沙盒</h2>
+<p>僅供自訂試驗。裝備、星星、技能與專武均為模擬。莎莎 123／130 點有衝突，正式流程未開放。</p>
+<details>
+<summary>建立設定 · 僅影響新試驗</summary>
+<label>人寵 <select @bind="template" @bind:after="Reset">
+@foreach(var t in pets){<option value="@t.Id">@t.Name</option>}
+</select></label>
+<label>版本 <input @bind="version" /></label>
+<label>起始等級 <input type="number" @bind="level"/></label>
+<label>持有星星 <input type="number" @bind="stars"/></label>
+<label><input type="checkbox" @bind="equipped"/>穿戴裝備</label>
+<p>資格填允許，卸裝填全部、防具或免卸。配點填保留或單項能力代碼。空白為未知。</p>
+@foreach(var key in fields.Keys.ToArray()){
+<label>@key <input @bind="fields[key]" /></label>
+}
+</details>
+<button @onclick="Create">建立獨立沙盒</button>
+<button @onclick="Refresh">重新載入</button>
+@foreach(var id in ids){<button @onclick="()=>Load(id)">@id.ToString()[..8]</button>}
+<p role="status">@message</p>
+@if(history.FirstOrDefault() is {} current){
+var s=current.After;
+<h3>@s.Pet.Plan.Name · @s.Rules.Version · 第 @current.Revision 版</h3>
+<p>@Describe(s)</p>
+<details><summary>固定規則與證據</summary>
+@foreach(var pair in s.Rules.Fields){
+<div>@pair.Key @(pair.Value.Value ?? "未知") · @pair.Value.Source · @pair.Value.Status</div>
+}
+</details>
+@foreach(var action in Enum.GetValues<TrialAction>()){
+<button @onclick="()=>Check(action)">預覽@(action)</button>
+}
+@if(preview is {} step){
+<h3>@step.Action · 資格通過</h3>
+<p>操作前 @Describe(s) @before</p>
+<p>操作後 @Describe(step.After) @after</p>
+<button @onclick="Commit">確認執行</button>
+<button @onclick="()=>preview=null">取消</button>
+}
+<h3>操作紀錄</h3>
+@foreach(var h in history){
+<details><summary>@h.At.ToString("u") · @(h.Action?.ToString()??"建立") · @h.After.Rules.Version</summary>
+@if(h.Before!=null){<p>@Describe(h.Before)</p>}
+<p>@Describe(h.After)</p></details>
+}
+}
+@code{
+    PetTemplate[] pets=[];
+    string template="pet.test05",version="Custom-1",message="",before="",after="";
+    int level=100,stars=2;
+    bool equipped=true;
+    Dictionary<string,string?> fields=new();
+    Guid[] ids=[];
+    TrialStep[] history=[];
+    TrialStep? preview;
+
+    protected override async Task OnInitializedAsync(){
+        pets=(await Catalog.GrowthAsync()).OfType<PetTemplate>().Where(t=>t.Enabled && t.Category=="HumanPet").ToArray();
+        if(!pets.Any(t=>t.Id==template)) template=pets.FirstOrDefault()?.Id??"";
+        Reset();
+        Refresh();
+    }
+    void Reset()=>fields=CompanionRules.Cloud().Fields.ToDictionary(x=>x.Key,x=>template=="pet.test05"?x.Value.Value:null);
+    void Refresh(){
+        ids=Store.TrialIds();
+        if(ids.Length>0) Load(history.FirstOrDefault()?.After.Pet.Id??ids[0]);
+    }
+    void Load(Guid id){
+        preview=null;
+        message="";
+        generation++;
+        history=Store.Steps(id);
+    }
+    async Task Create(){
+        preview=null;
+        try{
+            var pet=await Catalog.SpawnAsync(template,Defaults,42);
+            if(!pets.Any(t=>t.Id==template)||level<pet.Level||level>pet.Plan.Costs.Length+1)
+                throw new InvalidDataException("請選擇有效人寵及曲線內等級。");
+            while(pet.Level<level) pet.Gain(pet.NextCost!.Value);
+            var rules=new CompanionRules(template,version,fields.ToDictionary(x=>x.Key,
+                x=>new RuleEvidence(x.Value,"沙盒輸入",string.IsNullOrWhiteSpace(x.Value)?"Unknown":"Custom")));
+            Store.StartTrial(pet,rules,stars,equipped);
+            ids=Store.TrialIds();
+            Load(pet.Id);
+        }catch(Exception e){message=e.Message;}
+    }
+    static string Describe(CompanionTrial s)=>$"LV{s.Pet.Level} · {s.Form} · 戰鬥{(s.BattleDead?"死亡":"存活")} · 劇情{s.Story} · 任務 {s.Quest??"未完成"} · 星星 {s.Items.Stars} · 裝備[{string.Join(",",s.Items.Equipment)}] · 技能[{string.Join(",",s.Items.Skills)}] · 專武[{string.Join(",",s.Items.Weapons)}] · 轉生 {s.Count} 次 · 額外點數 {s.Extra} · 未分配 {s.Pet.Unspent} · "+string.Join(" ",s.Pet.Plan.Codes.Select((c,i)=>$"{c} {s.Pet.Value(i)}"));
+    int generation;
+    async Task<(string,string)> Stats(TrialStep step){
+        async Task<string> Derived(CharacterInstance pet){
+            var stats=await Catalog.CharacterStatsAsync(pet,null,null);
+            return "ATK "+(stats.Evaluate("ATK")?.ToString()??"未知");
+        }
+        return (await Derived(step.Before!.Pet),await Derived(step.After.Pet));
+    }
+    async Task Check(TrialAction action){
+        preview=null;
+        message="";
+        int request=++generation;
+        var current=history[0];
+        try{
+            var step=Store.CheckTrial(current.After.Pet.Id,current.Revision,action);
+            var values=await Stats(step);
+            if(request!=generation || history[0]!=current) return;
+            (before,after)=values;
+            preview=step;
+        }catch(Exception e){message=e.Message;}
+    }
+    void Commit(){
+        if(preview is not {} step)return;
+        preview=null;
+        try{Store.ConfirmTrial(step); Load(step.After.Pet.Id);message="已執行";}
+        catch(Exception e){message=e.Message;}
+    }
+}
