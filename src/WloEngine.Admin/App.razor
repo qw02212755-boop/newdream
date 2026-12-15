@@ -1,3 +1,8 @@
+@page "/research"
+@page "/research/observations"
+@page "/research/pet-growth"
+@page "/research/experience"
+@page "/research/comparison"
 @page "/"
 @page "/characters"
 @page "/pets"
@@ -58,9 +63,14 @@
     <nav data-enhance-nav="false">
         <a href="/characters">人物模板</a><a href="/pets">寵物模板</a><a href="/growth">成長規則</a>
         <a href="/level-curves">經驗曲線</a><a href="/growth/preview">成長模擬</a>
+        <a href="/research">研究中心</a>
     </nav>
     <h1>@Title</h1>
-    @if (Path == "growth/preview")
+    @if (Path.StartsWith("research"))
+    {
+        <ResearchPanel Page="@Path" @rendermode="InteractiveServer" />
+    }
+    else if (Path == "growth/preview")
     {
         <GrowthPreview Item="@Item" @rendermode="InteractiveServer" />
     }
@@ -148,6 +158,7 @@
     private string Path => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
     [SupplyParameterFromQuery] public bool Copy { get; set; }
     private string Title => Path switch {
+        var p when p.StartsWith("research") => "成長研究中心",
         "characters" => "人物模板", "pets" => "寵物模板", "growth" => "成長規則",
         "level-curves" => "經驗曲線", "growth/preview" => "成長模擬",
         "formulas" => "公式管理", "formulas/editor" => "公式編輯",

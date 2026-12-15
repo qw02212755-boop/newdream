@@ -1,0 +1,24 @@
+@if (Points.Length>0)
+{
+    var min=Points.Min(p=>p.Level);
+    var max=Points.Max(p=>p.Level);
+    var top=Math.Max(1,Points.Max(p=>p.Value));
+    double X(long n)=>10+480d*(n-min)/Math.Max(1,max-min);
+    double Y(long n)=>130-120d*n/top;
+    <figure>
+        <figcaption>@Label · 等級 @min 至 @max · 縱軸 0 至 @top @Unit</figcaption>
+        <svg viewBox="0 0 500 140" style="max-width:640px;width:100%;background:#f4f6f9" role="img" aria-label="@Label">
+            <path d="M10 10V130H490" stroke="#59728a" fill="none"/>
+            <polyline points="@string.Join(" ",Points.Select(p=>FormattableString.Invariant($"{X(p.Level)},{Y(p.Value)}")))" stroke="#08675e" stroke-width="2" fill="none"/>
+            @foreach(var p in Points)
+            {
+                <circle cx="@X(p.Level)" cy="@Y(p.Value)" r="3" fill="#08675e"><title>等級 @p.Level · @p.Value @Unit</title></circle>
+            }
+        </svg>
+    </figure>
+}
+@code {
+    [Parameter] public (long Level,long Value)[] Points {get;set;}=[];
+    [Parameter] public string Label {get;set;}="";
+    [Parameter] public string Unit {get;set;}="點";
+}
