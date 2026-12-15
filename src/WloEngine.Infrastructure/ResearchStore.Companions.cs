@@ -4,7 +4,7 @@ using WloEngine.Domain;
 
 namespace WloEngine.Infrastructure;
 
-public record TrialStep(Guid Request, int Revision, TrialAction? Action, CompanionTrial? Before, CompanionTrial After, DateTimeOffset At);
+public record TrialStep(Guid Request, int Revision, TrialAction? Action, CompanionTrial? Before, CompanionTrial After, DateTimeOffset At, BagAction? Operation = null);
 public sealed partial class ResearchStore
 {
     private SqliteConnection Trials()
@@ -39,7 +39,13 @@ public sealed partial class ResearchStore
         cmd.Parameters.AddWithValue("$id", id);
         using var reader = cmd.ExecuteReader();
         var steps = new List<TrialStep>();
-        while (reader.Read()) steps.Add(JsonSerializer.Deserialize<TrialStep>(reader.GetString(0))!);
+        while (reader.Read())
+        {
+            var step = JsonSerializer.Deserialize<TrialStep>(reader.GetString(0))!;
+            if (step.After.Items.Bag is { } bag) step.After.Pet.BindBag(Inventory.FromSnapshot(bag));
+            if (step.Before?.Items.Bag is { } prior) step.Before.Pet.BindBag(Inventory.FromSnapshot(prior));
+            steps.Add(step);
+        }
         return steps.ToArray();
     }
 
@@ -48,19 +54,28 @@ public sealed partial class ResearchStore
         if (pet is not PetInstance || pet.Plan.TemplateId != rules.TemplateId || stars < 0 || string.IsNullOrWhiteSpace(rules.Version))
             throw new InvalidDataException("模板、星數或版本不符。");
         var state = new CompanionTrial(pet, rules, new(stars, equipped ? ["防具", "武器"] : [], [], []));
-        SaveStep(new(Guid.NewGuid(), 0, null, null, state, DateTimeOffset.UtcNow));
+        SaveStep(new(Guid.NewGuid(), 0, null, null, state.LinkBag(), DateTimeOffset.UtcNow));
     }
 
-    public TrialStep CheckTrial(Guid id, int revision, TrialAction action)
+    public TrialStep CheckTrial(Guid id, int revision, TrialAction action, Guid? token = null)
     {
         var current = Steps(id).First();
         if (current.Revision != revision) throw new InvalidDataException("版本已更新，請重新載入。");
-        return new(Guid.NewGuid(), revision + 1, action, current.After, current.After.Apply(action), DateTimeOffset.UtcNow);
+        var request = token ?? Guid.NewGuid();
+        return new(request, revision + 1, action, current.After, current.After.Apply(action, request), DateTimeOffset.UtcNow);
+    }
+
+    public void TrialBag(Guid id, int revision, BagCommand command)
+    {
+        var current = Steps(id).First();
+        if (current.Revision != revision) throw new InvalidDataException("背包版本過期。");
+        var next = current.After.MoveItem(command);
+        SaveStep(new(command.Request, checked(revision + 1), null, current.After, next, DateTimeOffset.UtcNow, command.Action));
     }
 
     public void ConfirmTrial(TrialStep preview)
     {
-        var step = CheckTrial(preview.After.Pet.Id, preview.Revision - 1, preview.Action!.Value);
+        var step = CheckTrial(preview.After.Pet.Id, preview.Revision - 1, preview.Action!.Value, preview.Request);
         if (JsonSerializer.Serialize(step.Before) != JsonSerializer.Serialize(preview.Before) ||
             JsonSerializer.Serialize(step.After) != JsonSerializer.Serialize(preview.After))
             throw new InvalidDataException("預覽不符。");

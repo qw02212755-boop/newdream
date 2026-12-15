@@ -39,7 +39,7 @@ public sealed class EfGameplayStore(IDbContextFactory<GameDbContext> factory)
         var json = JsonSerializer.Serialize(inventory.Snapshot(), JsonOptions);
         if (row == null)
         {
-            if (expectedVersion != 0 && inventory.Version != expectedVersion)
+            if (expectedVersion != 0)
                 throw new DbUpdateConcurrencyException("背包版本衝突，請重新同步。");
             db.Inventories.Add(new InventoryRow
             {

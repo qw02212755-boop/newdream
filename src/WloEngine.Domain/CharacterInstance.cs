@@ -5,7 +5,7 @@ namespace WloEngine.Domain;
 
 public record GrowthPlan(string TemplateId, string Name, string ElementId, string? ClassId, int Rebirth,
     int? Friendship, int Start, ImmutableArray<long> Costs, string Mode, int Points, ImmutableArray<string> Codes, ImmutableArray<int> Initial,
-    ImmutableArray<int> Caps, ImmutableArray<int> Weights)
+    ImmutableArray<int> Caps, ImmutableArray<int> Weights, string? Category = null)
 {
     public static GrowthPlan Create(CharacterTemplate template, GrowthProfile profile, LevelCurve curve,
         IEnumerable<StatDefinition> stats, GrowthDefaults defaults)
@@ -33,7 +33,7 @@ public record GrowthPlan(string TemplateId, string Name, string ElementId, strin
             profile.RebirthStage ?? 0, pet?.InitialFriendship, template.InitialLevel, [.. curve.Compile()],
             profile.Mode, points, [.. codes], [.. initial],
             available.Select(s => (int)Math.Min(s.MaxValue!.Value, int.MaxValue)).ToImmutableArray(),
-            codes.Select(k => weights.GetValueOrDefault(k)).ToImmutableArray());
+            codes.Select(k => weights.GetValueOrDefault(k)).ToImmutableArray(), template.Category);
     }
 
     public CharacterInstance Spawn(int seed) => Friendship.HasValue
@@ -47,6 +47,10 @@ public class CharacterInstance
 {
     [JsonInclude] public Guid Id { get; private set; } = Guid.NewGuid();
     public GrowthPlan Plan { get; private set; }
+    [JsonIgnore] public Inventory Bag => inventory ??= new(Id, 40);
+    private Inventory? inventory;
+    public void BindBag(Inventory bag) => inventory = bag.CharacterId == Id ? bag : throw new InvalidDataException("背包持有人不符。");
+    public void ChangeBag(BagCommand command, string form = "初始") => inventory = Bag.Apply(command, this, form);
     [JsonInclude] public EntryRecord? Entry { get; private set; }
     [JsonIgnore] public int DisplayLevel => Level;
     [JsonIgnore] public int? PreTransitionLevel => Entry?.PreviousLevel;

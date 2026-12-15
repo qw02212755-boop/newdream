@@ -63,6 +63,13 @@ public sealed class StatContainer
 
     public bool RemoveBonus(string code, string source) => bonuses.Remove((Find(code).Id, source.Trim()));
 
+    internal void ClearInventoryBonuses()
+    {
+        foreach (var key in bonuses.Keys.Where(k => k.Source.StartsWith("item.", StringComparison.Ordinal)
+            && bonuses[k].Layer == BonusLayer.Equipment).ToArray())
+            bonuses.Remove(key);
+    }
+
     public int RemoveSource(string source)
     {
         var keys = bonuses.Keys.Where(k => k.Source == source.Trim()).ToArray();

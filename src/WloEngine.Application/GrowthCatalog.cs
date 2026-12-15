@@ -112,6 +112,7 @@ public sealed partial class ContentCatalog
         };
         for (int i = 0; i < instance.Plan.Codes.Length; i++)
             container.SetBase(instance.Plan.Codes[i], instance.Value(i));
+        instance.Bag.Attach(container);
         return container;
     }
 }
