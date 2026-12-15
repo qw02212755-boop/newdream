@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="../../docs/research/PC16_SOURCES.csv" LogicalName="Pc16Sources" />
+    <InternalsVisibleTo Include="WloEngine.Tests" />
     <EmbeddedResource Include="../../docs/research/PC_SYNTHETIC.sha256" LogicalName="PcSyntheticHashes" />
     <EmbeddedResource Include="player-classes.json" LogicalName="PlayerClasses" />
     <EmbeddedResource Include="../../docs/research/PC_*_OBSERVATIONS.csv" LogicalName="%(Filename)" />

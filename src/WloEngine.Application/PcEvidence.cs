@@ -19,7 +19,7 @@ public record PcLayout(string Sha256, string FileName, string HeaderHex, int Wid
     int TextOffset, int TextLength, string FieldEvidence, int? IdOffset = null, string? IdEvidence = null);
 
 public record EvidenceRow(string Sha256, string ParserVersion, int Offset, int Length, int? PhysicalIndex,
-    uint? GameId, Proof Status, string? Text, int? TextOffset, int? IdOffset);
+    uint? GameId, Proof Status, string? Text, int? TextOffset, int? IdOffset, string? Field = null);
 public record EvidenceReport(PcSource Source, string Sha256, int Size, string ParserVersion, int HeaderSize,
     int? Width, int Tail, string Encoding, Proof Status, PcLayout? Layout, EvidenceRow[] Rows)
 {
@@ -28,9 +28,9 @@ public record EvidenceReport(PcSource Source, string Sha256, int Size, string Pa
 public record EvidencePair(int LeftIndex, int RightIndex, uint GameId, int[] DifferentOffsets);
 public record FileComparison(bool SameHash, bool CanMatch, EvidencePair[] Pairs, string[] CandidateNames, int? FirstDifference);
 
-public static class PcEvidence
+public static partial class PcEvidence
 {
-    public const string Version = "pc-1.5.1b.1";
+    public const string Version = "pc-1.5.1b.2";
     public const int MaxSize = 32 * 1024 * 1024;
     static readonly string[] Names = ["Item.dat", "Npc.dat", "Skill.dat", "Talk.dat", "Mark.dat", "Formula.dat", "SceneData.Dat", "eve.Emg"];
     static readonly string[] Hints = ["披風", "轉生", "復活", "洗點", "考驗", "莎莎", "卸除", "皇帝的陵寢", "伊琳", "疾風", "弗雷德", "維多利亞", "山姆", "暗殺", "聖殿之盾", "騎士精神", "詛咒", "安息", "預言", "reborn", "rebirth", "revive", "cloak", "LV100"];
@@ -110,6 +110,11 @@ public static class PcEvidence
         _ = Family(source.FileName);
         var hash = Hash(bytes);
         ValidateProvenance(source, hash);
+        if (layout == null && header == 0 && width == null && !source.Synthetic && IsPc16(source.FileName, bytes.Length, hash))
+        {
+            if (source.FileName.StartsWith("eve.Emg", StringComparison.Ordinal)) return ReadBlocks(source, bytes, hash);
+            if (Formats.TryGetValue(source.FileName, out var format)) return ReadStrings(source, bytes, hash, format);
+        }
         width ??= Candidate(source.FileName);
         if (layout != null)
         {
