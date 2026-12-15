@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 1.5.1b 原檔驗證待補件
+
+已排除既有合成樣本並修正誤匯。未取得原檔，[驗證清單與人寵實測計畫](docs/research/PC_ORIGINAL_VALIDATION.md)已登錄。
+
 ## Phase 1.5.1a PC 檔案證據
 
 [整合檢查](docs/research/PC_INTEGRATION_CHECK.md)已核對 182 項測試與後台隔離。原始檔及實機玩法尚未驗證。

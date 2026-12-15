@@ -30,11 +30,37 @@ public record FileComparison(bool SameHash, bool CanMatch, EvidencePair[] Pairs,
 
 public static class PcEvidence
 {
-    public const string Version = "pc-1.5.1a.1";
+    public const string Version = "pc-1.5.1b.1";
     public const int MaxSize = 32 * 1024 * 1024;
     static readonly string[] Names = ["Item.dat", "Npc.dat", "Skill.dat", "Talk.dat", "Mark.dat", "Formula.dat", "SceneData.Dat", "eve.Emg"];
     static readonly string[] Hints = ["披風", "轉生", "復活", "洗點", "考驗", "莎莎", "卸除", "皇帝的陵寢", "伊琳", "疾風", "弗雷德", "維多利亞", "山姆", "暗殺", "聖殿之盾", "騎士精神", "詛咒", "安息", "預言", "reborn", "rebirth", "revive", "cloak", "LV100"];
     public static string Hash(ReadOnlySpan<byte> input) => Convert.ToHexStringLower(SHA256.HashData(input));
+
+    // 只排除確定命中的位元組。未命中不代表已證實來源。
+    private static readonly HashSet<string> SyntheticHashes = LoadSyntheticHashes();
+
+    private static HashSet<string> LoadSyntheticHashes()
+    {
+        using var reader = new StreamReader(typeof(PcEvidence).Assembly.GetManifestResourceStream("PcSyntheticHashes")!);
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.ReadLine() is { } line)
+        {
+            var hash = line.Split(' ', 2)[0];
+            if (hash.Length != 64 || !hash.All(Uri.IsHexDigit))
+                throw new InvalidDataException("合成樣本雜湊清單格式錯誤。");
+            hashes.Add(hash);
+        }
+        return hashes;
+    }
+
+    public static bool Misclassified(PcSource source, string hash) =>
+        !source.Synthetic && SyntheticHashes.Contains(hash);
+
+    public static void ValidateProvenance(PcSource source, string hash)
+    {
+        if (Misclassified(source, hash))
+            throw new InvalidDataException("來源與已知合成樣本的 SHA-256 相同。請勾選合成測試或使用 --synthetic 重新匯入。");
+    }
 
     static string Family(string file) => Names.FirstOrDefault(n => file.Equals(n, StringComparison.OrdinalIgnoreCase)
         || file.StartsWith(n + ".", StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidDataException("檔名不在研究清單內。");
@@ -83,6 +109,7 @@ public static class PcEvidence
             throw new InvalidDataException("來源資料或長度無效。");
         _ = Family(source.FileName);
         var hash = Hash(bytes);
+        ValidateProvenance(source, hash);
         width ??= Candidate(source.FileName);
         if (layout != null)
         {
@@ -158,6 +185,8 @@ public static class PcEvidence
     {
         if (Hash(a) != left.Sha256 || Hash(b) != right.Sha256 || Family(left.Source.FileName) != Family(right.Source.FileName))
             throw new InvalidDataException("來源雜湊或檔案類型不符。");
+        ValidateProvenance(left.Source, left.Sha256);
+        ValidateProvenance(right.Source, right.Sha256);
         int common = a.AsSpan().CommonPrefixLength(b);
         var same = left.Sha256 == right.Sha256;
         bool can = left.Source.KnownVersion && right.Source.KnownVersion && left.Source.Version == right.Source.Version &&

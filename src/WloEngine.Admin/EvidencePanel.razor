@@ -99,7 +99,7 @@ var filtered=Filter();
     static string Label(Proof s)=>s switch{
         Proof.FileTextConfirmed=>"檔案文字已確認",Proof.FieldConfirmed=>"欄位已確認",Proof.EventReferenceConfirmed=>"事件引用已確認",
         Proof.RuntimeVerified=>"實機已驗證",Proof.Hypothesis=>"假說",Proof.Conflict=>"衝突",_=>"未知"};
-    static string Name(EvidenceIndex x)=>$"{(x.Source.Synthetic?"合成":"樣本")} · {x.Source.SourceId} · {x.Source.FileName} · {x.Key[..8]}";
+    static string Name(EvidenceIndex x)=>$"{(PcEvidence.Misclassified(x.Source,x.Sha256)?"隔離・誤標合成":x.Source.Synthetic?"合成":"來源未核實")} · {x.Source.SourceId} · {x.Source.FileName} · {x.Key[..8]}";
     protected override void OnInitialized()
     {
         sources=Store.EvidenceSources();

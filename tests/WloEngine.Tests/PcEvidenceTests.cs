@@ -199,4 +199,44 @@ public class PcEvidenceTests
         }
         finally { dir.Delete(true); }
     }
+
+    [Theory]
+    [InlineData("Talk.dat", 0)]
+    [InlineData("Talk.dat.bak_copy", 0)]
+    [InlineData("Item.dat", 1)]
+    [InlineData("Item.dat.bak_orig", 2)]
+    public void RejectKnownSyntheticEvenWhenRenamed(string name, int fixture)
+    {
+        var data = fixture == 0 ? new byte[292] : Sample()[..18];
+        if (fixture == 0) Encoding.ASCII.GetBytes("revive").CopyTo(data, 0);
+        else data[^1] = (byte)(fixture - 1);
+        var source = Main with { FileName = name };
+        var report = PcEvidence.Parse(source, data);
+        var mislabeled = source with { Synthetic = false };
+        Assert.Throws<InvalidDataException>(() => PcEvidence.Parse(mislabeled, data));
+        Assert.Throws<InvalidDataException>(() => PcEvidence.Compare(report with { Source = mislabeled }, data, report, data));
+        data[^1] ^= 0x40;
+        Assert.False(PcEvidence.Misclassified(mislabeled, PcEvidence.Hash(data)));
+    }
+
+    [Fact]
+    public void RejectedUploadDoesNotPersistAndSyntheticImportSurvivesRestart()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new ResearchStore(directory.FullName);
+            var sample = new byte[292];
+            Encoding.ASCII.GetBytes("revive").CopyTo(sample, 0);
+            var source = new PcSource("Talk.dat", "QA", "合成測試");
+            Assert.Throws<InvalidDataException>(() => store.InspectUpload(sample, source, null, 0, null, "UTF-8"));
+            Assert.Empty(store.EvidenceSources());
+            var saved = store.InspectUpload(sample, source with { Synthetic = true }, null, 0, null, "UTF-8");
+            var loaded = new ResearchStore(directory.FullName).Evidence(saved.Key);
+            Assert.True(loaded.Report.Source.Synthetic);
+            Assert.Equal(sample, loaded.Bytes);
+            Assert.Null(Assert.Single(loaded.Report.Rows).GameId);
+        }
+        finally { directory.Delete(true); }
+    }
 }
