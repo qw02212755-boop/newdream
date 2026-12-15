@@ -55,6 +55,19 @@ public class CharacterInstance
     [JsonIgnore] public int EffectiveStatLevel => DisplayLevel + ClassChangeCount * 100;
     [JsonIgnore] public bool EligibleForSkillQuest => Entry != null;
 
+    internal void SandboxRebirth(int drop, int extra, string allocation)
+    {
+        if (this is not PetInstance || drop < 0 || drop >= Level || extra < 0)
+            throw new InvalidDataException("等級換算或額外點數不合法。");
+        Level -= drop;
+        Experience = 0;
+        Plan = Plan with { Rebirth = checked(Plan.Rebirth + 1) };
+        Unspent = checked(Unspent + extra);
+        if (allocation == "保留") return;
+        Preview(new Dictionary<string, int> { [allocation] = extra });
+        Confirm();
+    }
+
     internal void Enter(EntryRecord entry)
     {
         Entry = entry;
