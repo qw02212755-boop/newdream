@@ -10,6 +10,7 @@
    - **Phase 1.4.2 研究架構**（已建立）依[版本矩陣](docs/research/PC_VERSION_MATRIX.md)和[驗證計畫](docs/research/PC_VALIDATION_PLAN.md)逐項補證，跨版本相容性待確認。
    - **Phase 1.4.3 成長研究**（已建立）使用[研究中心](docs/modules/GROWTH_RESEARCH.md)分組驗證，下一步採集去識別化實機升級與滿級資料。
 6. **Phase 1.5 轉職與轉生**（待開發）設計階段切換、能力保留、經驗處理及防止重複發點的規則。
+   - Phase 1.5.1a [PC 資料證據](docs/research/PC_DATA_EVIDENCE.md)已建立工具，待取得原始樣本。
 7. **回合模組**（待開發）建立可重現的回合順序、行動驗證與結算測試。
 8. **世界與連線**（待規劃）設計地圖、角色持久化、多人同步與後台權限。
 

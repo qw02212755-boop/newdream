@@ -1,5 +1,9 @@
 # 開發進度
 
+## Phase 1.5.1a PC 檔案證據
+
+新增[唯讀解析與研究檢視](docs/research/PC_DATA_EVIDENCE.md)。僅完成合成測試，[原檔與事件證據](docs/research/PC_EVIDENCE_REGISTER.md)仍缺。
+
 ## Phase 1.4.3 成長研究
 
 已建立[獨立研究中心](docs/modules/GROWTH_RESEARCH.md)、觀測交換、寵物分布、經驗誤差及能力模型比較。現階段以合成資料驗證，仍待實機追蹤。

@@ -31,3 +31,10 @@ appsettings.*.json
 [Aa]ssets/
 *.psd
 *.blend
+
+# 本機 PC 遊戲研究來源與匯出
+*.[Dd][Aa][Tt]
+*.[Dd][Aa][Tt].*
+*.[Ee][Mm][Gg]
+*.[Ee][Mm][Gg].*
+*.pc-evidence.json

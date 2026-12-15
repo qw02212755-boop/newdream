@@ -5,6 +5,30 @@ using Microsoft.EntityFrameworkCore;
 using WloEngine.Admin;
 using WloEngine.Infrastructure;
 
+if (args.FirstOrDefault() == "--pc-evidence")
+{
+    try
+    {
+        bool synthetic = args[^1] == "--synthetic";
+        if (synthetic) args = args[..^1];
+        if (args.Length is < 5 or > 6) throw new InvalidDataException("參數為研究庫目錄、來源檔、來源代碼、取得來源及選填配置檔。");
+        var store = new ResearchStore(args[1]);
+        var layout = args.Length == 6 ? System.Text.Json.JsonSerializer.Deserialize<PcLayout>(File.ReadAllText(args[5]))
+            ?? throw new InvalidDataException("配置空白。") : null;
+        var report = store.InspectFile(args[2], new(Path.GetFileName(args[2]), args[3], args[4], Synthetic: synthetic), layout);
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(report, new System.Text.Json.JsonSerializerOptions
+        {
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        }));
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

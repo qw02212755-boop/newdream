@@ -1,3 +1,4 @@
+@page "/research/evidence"
 @page "/research"
 @page "/research/observations"
 @page "/research/pet-growth"
@@ -66,7 +67,11 @@
         <a href="/research">研究中心</a>
     </nav>
     <h1>@Title</h1>
-    @if (Path.StartsWith("research"))
+    @if (Path == "research/evidence")
+    {
+        <EvidencePanel @rendermode="InteractiveServer" />
+    }
+    else if (Path.StartsWith("research"))
     {
         <ResearchPanel Page="@Path" @rendermode="InteractiveServer" />
     }
