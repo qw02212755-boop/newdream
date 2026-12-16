@@ -16,7 +16,7 @@ public class WorldStateTests : IDisposable
     public WorldStateTests()
     {
         var collection = new ServiceCollection();
-        collection.AddGameplayPersistence($"Data Source={_dbPath}");
+        collection.AddGameplayPersistence($"Data Source={_dbPath};Pooling=False");
         _services = collection.BuildServiceProvider();
         var factory = _services.GetRequiredService<IDbContextFactory<GameDbContext>>();
         using var db = factory.CreateDbContext();
