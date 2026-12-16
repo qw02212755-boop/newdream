@@ -1,5 +1,7 @@
 # 原版 PC Client 與伺服器架構
 
+[WLRO 實證](../research/WLRO.md)已核對原版候選檔案與 PC16，取得 44,302 個可逆文字欄位及 1,119 個事件區段。版號與原版登入仍待驗證。以下缺少執行檔的描述屬 #22 當時狀態。
+
 主線沿用《飄流幻境》原版 Windows PC Client。保留 [Godot 骨架與歷史評估](GODOT_ARCHIVE.md)，停止擴充。既有 REST、SignalR、ProtocolInfo 及 GameHub 僅供管理或自訂測試。
 
 | 驗收層次 | 本次結果 |
