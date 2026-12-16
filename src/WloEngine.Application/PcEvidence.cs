@@ -30,6 +30,19 @@ public record FileComparison(bool SameHash, bool CanMatch, EvidencePair[] Pairs,
 
 public static partial class PcEvidence
 {
+    internal static bool IsWlro(string name, int size, string hash) =>
+        (name, size, hash) switch
+        {
+            ("Item.Dat", 3283731, "808a38e7c8eb55a530fe7aec35da3dfbc9aa8bf2c53dccadfcbbbfe3ccf0f98c") => true,
+            ("Mark.dat", 1193927, "8c29e36b5039c20720b91fd7a182bda4b589c27b4007f1c6169be3b7ddb0d928") => true,
+            ("Npc.Dat", 680340, "c7e63508fa49c331018fdcdc4f317fb97bb9c33a62856d3c3b43784133c7a9f1") => true,
+            ("SceneData.Dat", 153532, "44ab56662d85ec3e5ec1b7f207f8d00c5e199353116bb37a2fe87d7276cfa02a") => true,
+            ("Skill.dat", 141044, "2dd7933f653724cfee86ecf67a7a886301488de6ecf797ba96597c88328f689b") => true,
+            ("Talk.dat", 5108248, "c2ac8b0d7e1328d3b4e4086097d50b5873dcc65ca10949893a4c74424ef89a4f") => true,
+            ("eve.Emg", 5164521, "52bf3603fc1bfd5353456f98122a8da6ee0a313ea88cf92f6a86eed564e392ed") => true,
+            _ => false
+        };
+
     public const string Version = "pc-1.5.1b.2";
     public const int MaxSize = 32 * 1024 * 1024;
     static readonly string[] Names = ["Item.dat", "Npc.dat", "Skill.dat", "Talk.dat", "Mark.dat", "Formula.dat", "SceneData.Dat", "eve.Emg"];
@@ -114,6 +127,20 @@ public static partial class PcEvidence
         {
             if (source.FileName.StartsWith("eve.Emg", StringComparison.Ordinal)) return ReadBlocks(source, bytes, hash);
             if (Formats.TryGetValue(source.FileName, out var format)) return ReadStrings(source, bytes, hash, format);
+        }
+        // WLRO 樣本獨立核對，僅使用同名、同長、同雜湊的配置。
+        if (layout == null && header == 0 && width == null && !source.Synthetic &&
+            IsWlro(source.FileName, bytes.Length, hash))
+        {
+            var name = Family(source.FileName);
+            if (name == "eve.Emg") return ReadBlocks(source, bytes, hash);
+            var profile = name switch
+            {
+                "Npc.dat" => new Format(138, 38, 12, new Slot("名稱", 0, 11)),
+                "SceneData.Dat" => new Format(131, 0, 4, new Slot("場景文字", 2, 23)),
+                _ => Formats[name]
+            };
+            return ReadStrings(source, bytes, hash, profile);
         }
         width ??= Candidate(source.FileName);
         if (layout != null)

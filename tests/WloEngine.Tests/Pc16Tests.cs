@@ -9,7 +9,19 @@ public class Pc16Tests
 {
     static readonly PcSource Source = new("Item.dat", "測試", "自行產生", Synthetic: true);
 
+    [Fact]
+    public void WlroRequiresExactFileIdentity()
+    {
+        const string hash = "c7e63508fa49c331018fdcdc4f317fb97bb9c33a62856d3c3b43784133c7a9f1";
+        Assert.True(PcEvidence.IsWlro("Npc.Dat", 680340, hash));
+        Assert.False(PcEvidence.IsWlro("Npc.Dat", 680341, hash));
+        Assert.False(PcEvidence.IsWlro("Npc.Dat", 680340, hash[..63] + "0"));
+        Assert.False(PcEvidence.IsWlro("Npc.Dat.bak", 680340, hash));
+    }
+
     [Theory]
+    [InlineData(131, 0, 4, 2, 23)]
+    [InlineData(138, 38, 12, 0, 11)]
     [InlineData(457, 120, 9, 0, 21)]
     [InlineData(451, 114, 9, 146, 401)]
     [InlineData(292, 0, 3, 2, 257)]
