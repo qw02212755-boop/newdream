@@ -10,6 +10,8 @@ public class Pc16Tests
     static readonly PcSource Source = new("Item.dat", "測試", "自行產生", Synthetic: true);
 
     [Theory]
+    [InlineData(138, 38, 12, 0, 11)]
+    [InlineData(131, 0, 4, 2, 23)]
     [InlineData(457, 120, 9, 0, 21)]
     [InlineData(451, 114, 9, 146, 401)]
     [InlineData(292, 0, 3, 2, 257)]

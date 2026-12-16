@@ -1,5 +1,9 @@
 # 開發進度
 
+## 2026-12-16 原版 PC 靜態研究
+
+[WLOnline 樣本](docs/research/PC_WLONLINE.md) 已完成 PC16 比對、文字欄位與事件索引驗證，加入離線下行串流讀取。原版登入、列表及載圖未實測。
+
 ## Phase 1.8 原版 PC Client 相容性
 
 原版目標版本未知，尚無實機連線結果。已完成合成登入、列表、角色歸屬檢查，選角後停在地圖待處理。以下 Godot 與 SignalR 紀錄僅為歷史測試。詳見[架構與證據](docs/modules/CLIENT_SERVER.md)。

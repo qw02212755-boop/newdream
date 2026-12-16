@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/WloEngine.Application/PcEvidence*.cs" />
+    <EmbeddedResource Include="../../docs/research/PC16_SOURCES.csv" LogicalName="Pc16Sources" />
+    <EmbeddedResource Include="../../docs/research/PC_SYNTHETIC.sha256" LogicalName="PcSyntheticHashes" />
+    <None Update="snapshot.csv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
