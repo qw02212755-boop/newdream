@@ -94,3 +94,5 @@
 - RS02 僅登錄外部提供的檔案長度及表名。尚缺可辨識的發布版本、欄位證據與可重現的實機紀錄。未判定跨版本相容。
 
 本機測試服可一鍵啟動（`scripts/start-local.ps1` / `scripts/start-local.sh`），含示範帳號與 Godot 客戶端連線說明。
+
+AI 分工手冊已建立（`docs/AI_COLLABORATION.md`）：Codex 負責戰鬥模擬器、自動化測試、資料工具與 CI；Claude Duet 負責光闇技能效果模組、交叉審查與進度管理；Claude Code 負責資料庫遷移、主程式整合、本機實測與修復 Bug；Muse 負責官方資料及情報蒐集；使用者決定方向、驗收及批准合併。Codex 第一階段任務為戰鬥模擬器最小版（`docs/tasks/CODEX_PHASE1.md`）。
